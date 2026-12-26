@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Package Health Radar</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="top"><a class="brand" href="/">◉ &nbsp; Package Health Radar</a><span class="tag">EARLY WARNING · PYTHON</span></header>
+    <section class="hero">
+      <p class="eyebrow">OPEN SOURCE MAINTENANCE SIGNALS</p>
+      <h1>Know when a dependency<br>might need a closer look.</h1>
+      <p class="intro">Check recent release and repository activity for a Python package. Every signal links back to its source.</p>
+      <form id="lookup-form">
+        <label class="sr-only" for="package">Python package name</label>
+        <input id="package" name="package" placeholder="Try: requests" autocomplete="off" required>
+        <button type="submit">Check package <span>→</span></button>
+      </form>
+      <p id="status" role="status">Enter a package name to get started.</p>
+    </section>
+    <section class="watchlist">
+      <div class="watch-head"><div><p class="eyebrow">YOUR TRACKED PACKAGES</p><h2>Watchlist</h2><p class="watch-help">Daily checks run while this server is open. Warnings appear for high scores or a sharp score increase. AI discussion reviews run only when you click the button.</p></div></div>
+      <form id="track-form" class="track-form">
+        <label class="sr-only" for="track-package">Package to track</label>
+        <input id="track-package" placeholder="Add a package, e.g. httpx" autocomplete="off" required>
+        <button type="submit">Add to watchlist</button>
+      </form>
+      <div class="manifest-import">
+        <h3>Track a project’s dependencies</h3>
+        <p class="watch-help">Name the project and choose its requirements.txt or pyproject.toml. Dependencies stay grouped by project; nothing is installed.</p>
+        <form id="manifest-form" class="manifest-form">
+          <label class="sr-only" for="manifest-project-name">Project name</label>
+          <input id="manifest-project-name" placeholder="Project name, e.g. Package Health Radar" required>
+          <label class="sr-only" for="manifest-file">Dependency manifest</label>
+          <input id="manifest-file" type="file" accept=".txt,.toml" required>
+          <button type="submit">Import dependencies</button>
+        </form>
+        <p id="manifest-status" class="watch-help" role="status"></p>
+      </div>
+      <div class="project-overview">
+        <h3>Projects</h3>
+        <div id="project-list" class="project-list" aria-live="polite"><p class="watch-help">Loading projects…</p></div>
+      </div>
+      <div id="tracked-list" class="tracked-list" aria-live="polite"><p class="watch-help">Loading tracked packages…</p></div>
+    </section>
+    <section class="dataset-panel">
+      <p class="eyebrow">ML RESEARCH DATA</p>
+      <h2>Training dataset</h2>
+      <p class="watch-help">We need a full year of later observations before a monthly snapshot can receive an outcome label.</p>
+      <div id="dataset-status" class="dataset-status">Checking saved history…</div>
+      <a class="dataset-download" href="/api/dataset/training.csv" download>Download labeled CSV</a>
+    </section>
+    <section id="report" class="report" hidden></section>
+    <footer>Signals are a starting point for human review. This score is experimental and is not a probability of abandonment.</footer>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>

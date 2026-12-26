@@ -1,0 +1,47 @@
+# Package Health Radar
+
+A small starter app for inspecting maintenance signals in Python packages. It uses public PyPI and GitHub data and shows a transparent heuristic score. This is an early warning indicator, not a validated probability or an ML model.
+
+## Run locally
+
+1. Install Python 3.10 or newer.
+2. From this folder, create and activate a virtual environment.
+3. Install dependencies with `pip install -r requirements.txt`.
+4. Start the app with `uvicorn app.main:app --reload`.
+5. Open `http://127.0.0.1:8000`.
+
+## API keys
+
+The app loads keys from a local `.env` file in the project root. Open `.env` and replace the blank values with your own Groq and GitHub keys. `.env` is excluded from Git; never share it or commit it.
+
+`GITHUB_TOKEN` increases the GitHub API rate limit. For historical backfill, give its fine-grained token read-only access to public repository metadata, issues, and contents. `GROQ_API_KEY` enables discussion analysis. `LLM_PROVIDER` and `GROQ_MODEL` have working defaults shown in the example.
+
+## Build and evaluate historical ML examples
+
+After the app has created `package_health.db` and `.env` contains `GITHUB_TOKEN`, run `python scripts/backfill_historical_dataset.py`. It gathers up to 180 monthly commit windows from GitHub and release dates from PyPI for tracked packages, plus curated controls including `pycrypto`, `nose`, `pep8`, `flask-script`, `onedrivesdk`, `google-generativeai`, `boto`, `pyrogram`, `gurobipy-stubs`, and `typed-ast`. With ten tracked packages this makes roughly 3,600 GitHub API calls from scratch, so use the token and let the script finish. Reruns reuse existing package rows; use `--refresh` to rebuild them with updated source data. Samples before a package's first PyPI release are excluded. The labels are activity-based research proxies, not confirmed abandonment. Keep `dataset_role` out of model features; it is provenance metadata.
+
+The CSV also has a separate `documented_status_event_in_next_12_months` label for selected packages with documented deprecation or archive events. It records whether the event falls in the next 12 months, with the event type and source link in separate columns. Blank values mean there is no curated documented event label for that row; they are not negative examples. This target is kept separate from the activity proxy.
+
+To evaluate initial ML baselines, install the updated requirements with `pip install -r requirements.txt`, then run `python scripts/train_baseline.py`. It compares release-age and commit totals with six-month trend features, holding out each entire package in turn and printing threshold tradeoffs. This avoids placing monthly rows from the same package in both training and evaluation. Treat the metrics as exploratory and do not use these models to make dependency decisions.
+
+Optional LLM discussion review: the **AI discussion review** action on the watchlist or **Analyze recent discussions** in a package report sends a small selection of public GitHub issue text to Groq for one-time analysis, including one frequently referenced issue when the selected discussions point to it. It runs only when clicked, not during daily checks. Groq has free-tier rate limits, and available models and pricing can change. The app verifies each returned quote against fetched text and links findings to the issue.
+
+## What the MVP does
+
+- Looks up package metadata from PyPI.
+- Finds a GitHub repository from PyPI project links.
+- Checks latest release age, recent commits, and open issue count.
+- Checks explicit maintenance status from GitHub's archived flag and PyPI's inactive classifier; absence of these flags is not proof of active maintenance.
+- Shows stale open pull requests and unanswered stale issues as counts and shares of the open backlog; high shares add weak risk signals.
+- Produces a 0–100 heuristic risk score with the signals and source links.
+- Saves each check locally in SQLite and plots up to 30 saved scores for that package.
+- Includes a starter watchlist and checks tracked packages daily while the local server is running.
+- Imports dependencies from `requirements.txt` and `pyproject.toml` into named project groups without installing them; shared dependencies still have one watchlist entry.
+- Flags a score of 60 or higher, or a rise of at least 20 points between saved checks.
+- Can optionally inspect recent public GitHub issue discussions with Groq; this is separate from the heuristic score.
+- Saves the last 10 LLM discussion reviews per package, including verified quotes and source links.
+- Exports monthly feature rows with a 12-month inactivity proxy label once enough future snapshots exist.
+
+## Current limitations
+
+Snapshots stay in `package_health.db` on this device. The daily checker runs only while the local server is running; it checks tracked packages at startup and every 24 hours after that. The historical inactivity label is a research proxy, not a verified abandonment label. The first ML baseline is for package-held-out evaluation only and is not connected to the app's risk score. Monthly feature rows become labelable after a 12-month outcome window. PyPI project links can be incomplete, and GitHub API limits can affect lookups.
