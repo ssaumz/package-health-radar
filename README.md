@@ -44,6 +44,8 @@ For a tree-model comparison, run `python scripts/train_lightgbm.py` (documented 
 
 Optional LLM discussion review: the **AI discussion review** action on the watchlist or **Analyze recent discussions** in a package report sends a small selection of public GitHub issue text to Groq for one-time analysis, including one frequently referenced issue when the selected discussions point to it. It runs only when clicked, not during daily checks. Groq has free-tier rate limits, and available models and pricing can change. The app verifies each returned quote against fetched text and links findings to the issue.
 
+To evaluate the discussion reviewer, run `python scripts/evaluate_discussions.py`. It sends a balanced set of 12 authored synthetic examples in one request to the configured LLM provider and reports precision, recall, F1, false alarms, missed warnings, exact-quote support, invalid source IDs, and duplicate collapse. The JSON report is written to the ignored `artifacts/discussion-eval-results.json`. These examples check the evaluation pipeline and a few clear prompt boundaries; they are not real GitHub data and do not estimate accuracy on real discussions. The test suite checks quote/source validation and metric calculations offline without provider calls.
+
 ## What the MVP does
 
 - Looks up package metadata from PyPI.

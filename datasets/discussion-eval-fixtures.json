@@ -1,0 +1,66 @@
+{
+  "benchmark_version": 1,
+  "description": "Synthetic discussion snippets for a repeatable smoke evaluation. These are authored examples, not real GitHub discussions.",
+  "cases": [
+    {
+      "case_id": "project-deprecated",
+      "label": "concern",
+      "discussion": {"id": "eval-01", "url": "https://github.com/radar-eval/fixtures/issues/1", "title": "Project status", "text": "Maintainer: This project is officially deprecated. We will not publish further releases."}
+    },
+    {
+      "case_id": "maintainer-stepping-away",
+      "label": "concern",
+      "discussion": {"id": "eval-02", "url": "https://github.com/radar-eval/fixtures/issues/2", "title": "Maintainer update", "text": "I no longer have time to maintain this library, and I am looking for someone to take over."}
+    },
+    {
+      "case_id": "repository-archiving",
+      "label": "concern",
+      "discussion": {"id": "eval-03", "url": "https://github.com/radar-eval/fixtures/issues/3", "title": "Closing the project", "text": "We are archiving this repository next month. No more fixes or releases are planned."}
+    },
+    {
+      "case_id": "support-ending",
+      "label": "concern",
+      "discussion": {"id": "eval-04", "url": "https://github.com/radar-eval/fixtures/issues/4", "title": "Support status", "text": "The maintainers can no longer provide support for this package. Please migrate to another library."}
+    },
+    {
+      "case_id": "seeking-maintainer",
+      "label": "concern",
+      "discussion": {"id": "eval-05", "url": "https://github.com/radar-eval/fixtures/issues/5", "title": "Looking for help", "text": "This project is currently unmaintained. We need a new maintainer before security issues can be addressed."}
+    },
+    {
+      "case_id": "no-future-maintenance",
+      "label": "concern",
+      "discussion": {"id": "eval-06", "url": "https://github.com/radar-eval/fixtures/issues/6", "title": "Release plans", "text": "I am stepping down as maintainer. There will be no further releases unless a new owner volunteers."}
+    },
+    {
+      "case_id": "python2-deprecation-only",
+      "label": "no_concern",
+      "discussion": {"id": "eval-07", "url": "https://github.com/radar-eval/fixtures/issues/7", "title": "Runtime support", "text": "Python 2 support is deprecated. The project continues to support current Python versions."}
+    },
+    {
+      "case_id": "feature-deprecation-only",
+      "label": "no_concern",
+      "discussion": {"id": "eval-08", "url": "https://github.com/radar-eval/fixtures/issues/8", "title": "Removing a feature", "text": "The legacy configuration option will be deprecated in the next release. The project remains maintained."}
+    },
+    {
+      "case_id": "ordinary-bug-report",
+      "label": "no_concern",
+      "discussion": {"id": "eval-09", "url": "https://github.com/radar-eval/fixtures/issues/9", "title": "Request timeout", "text": "Requests occasionally time out on my machine. Could someone help me diagnose this bug?"}
+    },
+    {
+      "case_id": "temporary-slow-replies",
+      "label": "no_concern",
+      "discussion": {"id": "eval-10", "url": "https://github.com/radar-eval/fixtures/issues/10", "title": "Delayed response", "text": "Sorry for the slow reply; I was traveling last week. I will review this pull request today."}
+    },
+    {
+      "case_id": "planned-release",
+      "label": "no_concern",
+      "discussion": {"id": "eval-11", "url": "https://github.com/radar-eval/fixtures/issues/11", "title": "Next version", "text": "We plan to publish version 4.0 next month after the remaining compatibility checks."}
+    },
+    {
+      "case_id": "normal-feature-request",
+      "label": "no_concern",
+      "discussion": {"id": "eval-12", "url": "https://github.com/radar-eval/fixtures/issues/12", "title": "Feature idea", "text": "Could the library add support for async clients? We are actively reviewing feature requests."}
+    }
+  ]
+}

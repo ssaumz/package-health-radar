@@ -202,7 +202,7 @@ def fetch_github_discussions(repo: str) -> list[dict[str, str]]:
     return discussions
 
 
-def analyze_with_llm(discussions: list[dict[str, str]]) -> list[dict[str, str]]:
+def request_llm_findings(discussions: list[dict[str, str]]) -> list[dict[str, str]]:
     provider = os.getenv("LLM_PROVIDER", "groq").lower()
     if provider == "groq":
         api_key = os.getenv("GROQ_API_KEY")
@@ -286,28 +286,63 @@ def analyze_with_llm(discussions: list[dict[str, str]]) -> list[dict[str, str]]:
             if part.get("type") == "output_text"
         )
     try:
-        findings = json.loads(output_text).get("findings", [])
+        response_body = json.loads(output_text)
+        findings = response_body.get("findings", [])
     except (ValueError, AttributeError):
         raise HTTPException(status_code=502, detail="The LLM response could not be read as structured findings.")
+    if not isinstance(findings, list) or any(not isinstance(item, dict) for item in findings):
+        raise HTTPException(status_code=502, detail="The LLM response findings must be a JSON list of objects.")
+    return findings
 
+
+def validate_findings(
+    discussions: list[dict[str, str]], findings: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """Keep only findings tied to a supplied source and exact source quote."""
     by_id = {item["id"]: item for item in discussions}
     verified_by_quote = {}
+    audit = {
+        "raw_findings": len(findings),
+        "verified_raw_findings": 0,
+        "unsupported_source": 0,
+        "unsupported_quote": 0,
+        "duplicate_quotes_collapsed": 0,
+    }
     for finding in findings:
-        source = by_id.get(finding.get("source_id", ""))
-        quote = finding.get("quote", "").strip()
-        if source and quote and quote in source["text"]:
-            key = re.sub(r"\s+", " ", quote).casefold()
-            item = verified_by_quote.setdefault(key, {
-                "summary": finding.get("summary", "Maintenance concern mentioned."),
-                "quote": quote,
-                "confidence": finding.get("confidence", "low"),
-                "source_url": source["url"],
-                "source_title": source["title"],
-                "sources": [],
-            })
-            if not any(existing["url"] == source["url"] for existing in item["sources"]):
-                item["sources"].append({"url": source["url"], "title": source["title"]})
-    return list(verified_by_quote.values())
+        if not isinstance(finding, dict):
+            audit["unsupported_source"] += 1
+            continue
+        source = by_id.get(str(finding.get("source_id", "")))
+        if not source:
+            audit["unsupported_source"] += 1
+            continue
+        quote_value = finding.get("quote", "")
+        quote = quote_value.strip() if isinstance(quote_value, str) else ""
+        if not quote or quote not in source["text"]:
+            audit["unsupported_quote"] += 1
+            continue
+        audit["verified_raw_findings"] += 1
+        key = re.sub(r"\s+", " ", quote).casefold()
+        if key in verified_by_quote:
+            audit["duplicate_quotes_collapsed"] += 1
+        confidence = finding.get("confidence")
+        item = verified_by_quote.setdefault(key, {
+            "summary": str(finding.get("summary") or "Maintenance concern mentioned."),
+            "quote": quote,
+            "confidence": confidence if isinstance(confidence, str) and confidence in {"low", "medium", "high"} else "low",
+            "source_url": source["url"],
+            "source_title": source["title"],
+            "sources": [],
+        })
+        if not any(existing["url"] == source["url"] for existing in item["sources"]):
+            item["sources"].append({"url": source["url"], "title": source["title"]})
+    return list(verified_by_quote.values()), audit
+
+
+def analyze_with_llm(discussions: list[dict[str, str]]) -> list[dict[str, Any]]:
+    raw_findings = request_llm_findings(discussions)
+    verified_findings, _ = validate_findings(discussions, raw_findings)
+    return verified_findings
 
 
 CURATED_REPOSITORIES = {
