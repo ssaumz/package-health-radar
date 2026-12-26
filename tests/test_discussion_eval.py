@@ -1,7 +1,13 @@
 import json
 
 from app.main import validate_findings
-from scripts.evaluate_discussions import classification_metrics, load_benchmark
+from scripts.evaluate_discussions import (
+    DEFAULT_FIXTURE,
+    SYNTHETIC_FIXTURE,
+    classification_metrics,
+    load_benchmark,
+    repository_metrics,
+)
 
 
 def test_validation_accepts_exact_quotes_and_collapses_duplicate_quotes():
@@ -70,13 +76,33 @@ def test_classification_metrics_report_false_alarms_and_misses():
 
 
 def test_synthetic_benchmark_has_balanced_labels():
-    from scripts.evaluate_discussions import DEFAULT_FIXTURE
-
-    cases = load_benchmark(DEFAULT_FIXTURE)
+    cases = load_benchmark(SYNTHETIC_FIXTURE)
 
     assert len(cases) == 12
     assert sum(case["label"] == "concern" for case in cases) == 6
     assert sum(case["label"] == "no_concern" for case in cases) == 6
+
+
+def test_real_benchmark_is_balanced_and_has_repository_labels():
+    cases = load_benchmark(DEFAULT_FIXTURE)
+
+    assert len(cases) == 16
+    assert sum(case["label"] == "concern" for case in cases) == 8
+    assert sum(case["label"] == "no_concern" for case in cases) == 8
+    assert all(case.get("repository") and case.get("annotation_basis") for case in cases)
+
+
+def test_repository_metrics_are_grouped_by_repository():
+    cases = [
+        {"case_id": "one", "repository": "team/project", "label": "concern"},
+        {"case_id": "two", "repository": "team/project", "label": "no_concern"},
+        {"case_id": "three", "repository": "other/repo", "label": "concern"},
+    ]
+
+    metrics = repository_metrics(cases, {"one", "three"})
+
+    assert metrics["team/project"]["confusion_matrix"] == [[1, 0], [0, 1]]
+    assert metrics["other/repo"]["confusion_matrix"] == [[0, 0], [0, 1]]
 
 
 def test_benchmark_rejects_duplicate_case_ids(tmp_path):

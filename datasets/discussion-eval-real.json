@@ -1,0 +1,135 @@
+{
+  "benchmark_version": 1,
+  "description": "Pilot benchmark of short, source-linked excerpts from real public GitHub issues and one GitHub discussion. Labels describe whether the supplied discussion contains explicit evidence of a maintenance concern, not the repository's overall current health.",
+  "labeling_note": "Each label is a provisional single-review annotation based on the linked excerpt. Review these labels before using the score as a model-quality claim.",
+  "cases": [
+    {
+      "case_id": "onedrive-209",
+      "repository": "OneDrive/onedrive-sdk-python",
+      "source_type": "issue",
+      "label": "concern",
+      "annotation_basis": "Project maintainer says the SDK was not maintained and announces repository and package archiving.",
+      "discussion": {"id": "real-01", "url": "https://github.com/OneDrive/onedrive-sdk-python/issues/209", "title": "OneDrive SDK is deprecated, consider upgrading to Microsoft Graph SDK", "text": "we're archiving the repository and package."}
+    },
+    {
+      "case_id": "typed-ast-179",
+      "repository": "python/typed_ast",
+      "source_type": "issue",
+      "label": "concern",
+      "annotation_basis": "Collaborator describes end of life and says the project will likely become unmaintained and be archived.",
+      "discussion": {"id": "real-02", "url": "https://github.com/python/typed_ast/issues/179", "title": "typed_ast end of life (July 2023)", "text": "will likely become unmaintained soon thereafter. I'll ask the Steering Council to archive this repository."}
+    },
+    {
+      "case_id": "virtualbox-python-120",
+      "repository": "sethmlarson/virtualbox-python",
+      "source_type": "issue",
+      "label": "concern",
+      "annotation_basis": "Repository owner says they no longer have time to maintain the library.",
+      "discussion": {"id": "real-03", "url": "https://github.com/sethmlarson/virtualbox-python/issues/120", "title": "Failed to find attribute guest", "text": "I no longer have time to maintain this library, so am closing this issue."}
+    },
+    {
+      "case_id": "gimp-mcp-65",
+      "repository": "gimp-mcp/gimp-mcp",
+      "source_type": "issue",
+      "label": "concern",
+      "annotation_basis": "Maintainer says they cannot maintain the project and asks for community stewardship.",
+      "discussion": {"id": "real-04", "url": "https://github.com/gimp-mcp/gimp-mcp/issues/65", "title": "Looking for new maintainers", "text": "I no longer have time to maintain gimp-mcp, and the open PRs have been waiting far too long."}
+    },
+    {
+      "case_id": "pip-review-76",
+      "repository": "jgonggrijp/pip-review",
+      "source_type": "issue",
+      "label": "concern",
+      "annotation_basis": "Maintainer is seeking a replacement and warns their ongoing time investment will remain slim.",
+      "discussion": {"id": "real-05", "url": "https://github.com/jgonggrijp/pip-review/issues/76", "title": "Looking for a new maintainer", "text": "I'm looking for a new maintainer to take over."}
+    },
+    {
+      "case_id": "sentry-dramatiq-3387",
+      "repository": "getsentry/sentry-python",
+      "source_type": "issue",
+      "label": "concern",
+      "annotation_basis": "The original author says the separate integration library is no longer maintained and asks for a takeover.",
+      "discussion": {"id": "real-06", "url": "https://github.com/getsentry/sentry-python/issues/3387", "title": "feat: sentry-dramatiq integration", "text": "I am no longer maintaining the library as I no use Python."}
+    },
+    {
+      "case_id": "pycrypto-301",
+      "repository": "pycrypto/pycrypto",
+      "source_type": "issue",
+      "label": "concern",
+      "annotation_basis": "Issue discussion explicitly describes the project as unmaintained and proposes an end-of-life process.",
+      "discussion": {"id": "real-07", "url": "https://github.com/pycrypto/pycrypto/issues/301", "title": "Proposal to end of life PyCrypto", "text": "It's been established that PyCrypto is not maintained. So far, nobody has stepped up to maintain PyCrypto."}
+    },
+    {
+      "case_id": "httpx-discussion-3840",
+      "repository": "encode/httpx",
+      "source_type": "discussion",
+      "label": "concern",
+      "annotation_basis": "Maintainers describe a low-maintenance period, limited triage capacity, and no planned new features for HTTPX.",
+      "discussion": {"id": "real-08", "url": "https://github.com/encode/httpx/discussions/3840", "title": "Introducing the next version of httpx: hip", "text": "HTTPX is entering a period of low-level maintenance, and we have limited time for triage and support."}
+    },
+    {
+      "case_id": "requests-6023-python2",
+      "repository": "psf/requests",
+      "source_type": "issue",
+      "label": "no_concern",
+      "annotation_basis": "The deprecation is specifically for Python 2.7 compatibility, not maintenance of the Requests project.",
+      "discussion": {"id": "real-09", "url": "https://github.com/psf/requests/issues/6023", "title": "Requests: Python 2.7 Support and Deprecation", "text": "Requests has decided it's time to start deprecating our support."}
+    },
+    {
+      "case_id": "google-genai-156",
+      "repository": "google-gemini/deprecated-generative-ai-python",
+      "source_type": "issue",
+      "label": "no_concern",
+      "annotation_basis": "The supplied issue text is a Python-version import error, not a maintainer statement about project maintenance.",
+      "discussion": {"id": "real-10", "url": "https://github.com/google-gemini/deprecated-generative-ai-python/issues/156", "title": "ModuleNotFoundError: No module named google.generativeai (Python 3.12)", "text": "ModuleNotFoundError: No module named 'google.generativeai'."}
+    },
+    {
+      "case_id": "readlif-38",
+      "repository": "Arcadia-Science/readlif",
+      "source_type": "issue",
+      "label": "no_concern",
+      "annotation_basis": "The excerpt reports an image-reading bug and contains no project-maintenance statement.",
+      "discussion": {"id": "real-11", "url": "https://github.com/Arcadia-Science/readlif/issues/38", "title": "Issues with readlif and RGB camera", "text": "I have been unable to successfully extract images with readlif from the .lif obtained on this setup."}
+    },
+    {
+      "case_id": "fastapi-2832",
+      "repository": "fastapi/fastapi",
+      "source_type": "issue",
+      "label": "no_concern",
+      "annotation_basis": "This is an ordinary API behavior bug report; the maintainer discussion points to a completed fix.",
+      "discussion": {"id": "real-12", "url": "https://github.com/fastapi/fastapi/issues/2832", "title": "FastAPI always returns content, even if 204 no content status code is set", "text": "And thanks for the discussion here everyone! It seems this was handled in #5145, available since FastAPI `0.79.0`."}
+    },
+    {
+      "case_id": "numpy-31776",
+      "repository": "numpy/numpy",
+      "source_type": "issue",
+      "label": "no_concern",
+      "annotation_basis": "Maintainer is coordinating a bug fix with an upstream project; no maintenance withdrawal is stated.",
+      "discussion": {"id": "real-13", "url": "https://github.com/numpy/numpy/issues/31776", "title": "BUG: float32 matmul bug on macOS arm64", "text": "Thanks for the report. Please cc me @mattip in the OpenBLAS issue."}
+    },
+    {
+      "case_id": "pydantic-8634",
+      "repository": "pydantic/pydantic",
+      "source_type": "issue",
+      "label": "no_concern",
+      "annotation_basis": "Maintainer acknowledges a bug and says the team will work on a fix.",
+      "discussion": {"id": "real-14", "url": "https://github.com/pydantic/pydantic/issues/8634", "title": "Ellipsis does not mark annotated field as required in create_model", "text": "Thanks for reporting this. This does look like a bug. We'll look to fix this."}
+    },
+    {
+      "case_id": "google-genai-616",
+      "repository": "google-gemini/deprecated-generative-ai-python",
+      "source_type": "issue",
+      "label": "no_concern",
+      "annotation_basis": "The excerpt is a user-reported streaming error title with no maintenance statement.",
+      "discussion": {"id": "real-15", "url": "https://github.com/google-gemini/deprecated-generative-ai-python/issues/616", "title": "Gemini Flash error: None Stream removed", "text": "Gemini Flash error: None Stream removed."}
+    },
+    {
+      "case_id": "httpx-3986",
+      "repository": "encode/httpx",
+      "source_type": "issue",
+      "label": "no_concern",
+      "annotation_basis": "The excerpt describes URL parsing behavior and contains no maintenance-status claim.",
+      "discussion": {"id": "real-16", "url": "https://github.com/encode/httpx/issues/3986", "title": "urlparse() breaks IPv6 netloc arguments (copy_with(netloc=)) and skips default-port normalization for uppercase schemes", "text": "urlparse() breaks IPv6 netloc arguments (copy_with(netloc=)) and skips default-port normalization for uppercase schemes"}
+    }
+  ]
+}
