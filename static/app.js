@@ -45,13 +45,13 @@ function render(data) {
   }
   report.append(links);
   const discussionBox = node('section', 'llm-box');
-  discussionBox.append(node('h3', '', 'Maintainer discussion clues'), node('p', 'history-hint', 'Optional: send recent public GitHub issue text to Groq for a one-time review. Its free tier has rate limits.'));
-  const analyzeButton = node('button', 'analyze-button', 'Analyze recent discussions');
+  discussionBox.append(node('h3', '', 'AI maintenance investigator'), node('p', 'history-hint', 'The agent can inspect repository status, search issues, and read relevant threads. Every finding must link to an exact source quote.'));
+  const analyzeButton = node('button', 'analyze-button', 'Investigate maintenance signals');
   analyzeButton.type = 'button';
   const analysisResults = node('div', 'llm-results');
   analyzeButton.addEventListener('click', async () => {
     analyzeButton.disabled = true;
-    analysisResults.replaceChildren(node('p', 'history-empty', 'Reviewing recent public issue discussions…'));
+    analysisResults.replaceChildren(node('p', 'history-empty', 'Agent is inspecting repository data and searching relevant discussions…'));
     try {
       const response = await fetch(`/api/package/${encodeURIComponent(data.name)}/discussions`, { method: 'POST' });
       const result = await response.json();
@@ -88,6 +88,15 @@ async function loadDiscussionHistory(packageName, container) {
     const renderAnalysis = (analysis) => {
       const run = node('article', 'llm-run');
       run.append(node('p', 'llm-run-meta', `${new Date(analysis.checked_at).toLocaleString()} · reviewed ${analysis.discussions_reviewed} issue discussions`));
+      if (analysis.recommendation) {
+        const labels = { keep_watching: 'Keep watching', review_alternatives: 'Review alternatives', no_clear_concern: 'No clear concern found' };
+        run.append(node('strong', 'llm-agent-decision', labels[analysis.recommendation] || analysis.recommendation));
+      }
+      if (analysis.assessment) run.append(node('p', 'history-hint', analysis.assessment));
+      if (analysis.tool_trace?.length) {
+        const names = analysis.tool_trace.map((item) => item.tool.replaceAll('_', ' '));
+        run.append(node('p', 'llm-run-meta', `Agent tools: ${names.join(' · ')}${analysis.model ? ` · ${analysis.provider}/${analysis.model}` : ''}${analysis.latency_ms ? ` · ${(analysis.latency_ms / 1000).toFixed(1)}s` : ''}`));
+      }
       if (!analysis.findings.length) {
         run.append(node('p', 'history-empty', 'No explicit maintenance concern found in the reviewed discussions.'));
       }

@@ -21,6 +21,7 @@ from dotenv import load_dotenv
 from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
+from app.agent import run_discussion_agent
 
 try:
     import tomllib
@@ -69,6 +70,8 @@ def initialize_db() -> None:
             connection.execute("CREATE TABLE IF NOT EXISTS project_dependencies (project_id INTEGER NOT NULL, package_name TEXT NOT NULL COLLATE NOCASE, PRIMARY KEY(project_id, package_name), FOREIGN KEY(project_id) REFERENCES dependency_projects(id) ON DELETE CASCADE)")
             connection.execute("CREATE TABLE IF NOT EXISTS discussion_analyses (id INTEGER PRIMARY KEY AUTOINCREMENT, package_name TEXT NOT NULL, repository TEXT NOT NULL, discussions_reviewed INTEGER NOT NULL, findings_json TEXT NOT NULL, checked_at TEXT NOT NULL)")
             connection.execute("CREATE INDEX IF NOT EXISTS discussion_analyses_package_time ON discussion_analyses(package_name, checked_at)")
+            connection.execute("CREATE TABLE IF NOT EXISTS discussion_agent_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, package_name TEXT NOT NULL, repository TEXT NOT NULL, summary TEXT NOT NULL, recommendation TEXT NOT NULL, tools_json TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL, latency_ms INTEGER NOT NULL, checked_at TEXT NOT NULL)")
+            connection.execute("CREATE INDEX IF NOT EXISTS discussion_agent_runs_package_time ON discussion_agent_runs(package_name, checked_at)")
             connection.executemany(
                 "INSERT OR IGNORE INTO tracked_packages(package_name, added_at) VALUES (?, ?)",
                 [(name, datetime.now(timezone.utc).isoformat()) for name in STARTER_PACKAGES],
@@ -902,19 +905,34 @@ def package_discussion_analysis(package_name: str) -> dict[str, Any]:
     if not repo:
         raise HTTPException(status_code=422, detail="PyPI has no GitHub repository link for this package yet.")
     discussions = fetch_github_discussions(repo)
-    findings = analyze_with_llm(discussions)
+    started = time.monotonic()
+    agent = run_discussion_agent(repo, discussions, fetch_json)
+    findings, audit = validate_findings(agent["discussions"], agent["findings"])
+    latency_ms = int((time.monotonic() - started) * 1000)
+    provider, model = agent["provider_model"]
     checked_at = datetime.now(timezone.utc).isoformat()
     with database() as connection:
         connection.execute(
             "INSERT INTO discussion_analyses(package_name, repository, discussions_reviewed, findings_json, checked_at) VALUES (?, ?, ?, ?, ?)",
-            (pypi.get("info", {}).get("name", package_name), repo, len(discussions), json.dumps(findings), checked_at),
+            (pypi.get("info", {}).get("name", package_name), repo, len(agent["discussions"]), json.dumps(findings), checked_at),
+        )
+        connection.execute(
+            "INSERT INTO discussion_agent_runs(package_name, repository, summary, recommendation, tools_json, provider, model, latency_ms, checked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (pypi.get("info", {}).get("name", package_name), repo, agent["summary"], agent["recommendation"], json.dumps(agent["tool_trace"]), provider, model, latency_ms, checked_at),
         )
     return {
         "repository": f"https://github.com/{repo}",
-        "discussions_reviewed": len(discussions),
+        "discussions_reviewed": len(agent["discussions"]),
         "findings": findings,
+        "assessment": agent["summary"],
+        "recommendation": agent["recommendation"],
+        "tool_trace": agent["tool_trace"],
+        "evidence_validation": audit,
+        "provider": provider,
+        "model": model,
+        "latency_ms": latency_ms,
         "checked_at": checked_at,
-        "note": "LLM findings are clues for human review. Quotes are checked against the fetched public discussion text.",
+        "note": "Agent findings are clues for human review. Quotes are checked against fetched public discussion text.",
     }
 
 
@@ -924,11 +942,11 @@ def package_discussion_history(package_name: str) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="Enter a valid package name.")
     with database() as connection:
         rows = connection.execute(
-            "SELECT id, discussions_reviewed, findings_json, checked_at FROM discussion_analyses WHERE lower(package_name) = lower(?) ORDER BY checked_at DESC LIMIT 10",
+            "SELECT a.id, a.discussions_reviewed, a.findings_json, a.checked_at, r.summary, r.recommendation, r.tools_json, r.provider, r.model, r.latency_ms FROM discussion_analyses a LEFT JOIN discussion_agent_runs r ON lower(a.package_name) = lower(r.package_name) AND a.checked_at = r.checked_at WHERE lower(a.package_name) = lower(?) ORDER BY a.checked_at DESC LIMIT 10",
             (package_name,),
         ).fetchall()
     analyses = [
-        {"id": row["id"], "discussions_reviewed": row["discussions_reviewed"], "findings": json.loads(row["findings_json"]), "checked_at": row["checked_at"]}
+        {"id": row["id"], "discussions_reviewed": row["discussions_reviewed"], "findings": json.loads(row["findings_json"]), "checked_at": row["checked_at"], "assessment": row["summary"], "recommendation": row["recommendation"], "tool_trace": json.loads(row["tools_json"]) if row["tools_json"] else [], "provider": row["provider"], "model": row["model"], "latency_ms": row["latency_ms"]}
         for row in rows
     ]
     return {"package": package_name, "analyses": analyses}
