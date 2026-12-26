@@ -9,7 +9,7 @@ import threading
 import time
 import urllib.error
 from collections import Counter
-from contextlib import contextmanager
+from contextlib import asynccontextmanager, contextmanager
 import certifi
 import urllib.error
 import urllib.parse
@@ -29,12 +29,25 @@ except ModuleNotFoundError:  # Python 3.10
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 load_dotenv(os.path.join(ROOT, ".env"), override=True)
-app = FastAPI(title="Package Health Radar", version="0.1.0")
-app.mount("/static", StaticFiles(directory=os.path.join(ROOT, "static")), name="static")
 DB_PATH = os.getenv("PACKAGE_RADAR_DB", os.path.join(ROOT, "package_health.db"))
 STARTER_PACKAGES = ("requests", "httpx", "fastapi", "django", "flask", "pydantic", "numpy", "pandas", "pytest", "rich")
 SCHEDULE_STOP = threading.Event()
 DB_INIT_LOCK = threading.Lock()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    initialize_db()
+    SCHEDULE_STOP.clear()
+    threading.Thread(target=daily_snapshot_loop, name="package-radar-daily-checks", daemon=True).start()
+    try:
+        yield
+    finally:
+        SCHEDULE_STOP.set()
+
+
+app = FastAPI(title="Package Health Radar", version="0.1.0", lifespan=lifespan)
+app.mount("/static", StaticFiles(directory=os.path.join(ROOT, "static")), name="static")
 
 
 def connect_db() -> sqlite3.Connection:
@@ -110,18 +123,6 @@ def daily_snapshot_loop() -> None:
             print(f"Scheduled package check failed: {exc}")
         if SCHEDULE_STOP.wait(24 * 60 * 60):
             break
-
-
-@app.on_event("startup")
-def start_daily_snapshots() -> None:
-    initialize_db()
-    SCHEDULE_STOP.clear()
-    threading.Thread(target=daily_snapshot_loop, name="package-radar-daily-checks", daemon=True).start()
-
-
-@app.on_event("shutdown")
-def stop_daily_snapshots() -> None:
-    SCHEDULE_STOP.set()
 
 
 def fetch_json(url: str) -> Any:
