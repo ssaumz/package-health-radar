@@ -355,6 +355,11 @@ def home() -> FileResponse:
     return FileResponse(os.path.join(ROOT, "static", "index.html"))
 
 
+@app.get("/dashboard")
+def dashboard() -> FileResponse:
+    return FileResponse(os.path.join(ROOT, "static", "dashboard-dist", "index.html"))
+
+
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}

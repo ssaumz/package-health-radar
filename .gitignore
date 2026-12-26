@@ -1,7 +1,10 @@
 .venv/
+node_modules/
 __pycache__/
 *.py[cod]
 .env
 *.db
+/artifacts/
+/static/dashboard-dist/
 /app.js
 /style.css

@@ -10,6 +10,16 @@ A small starter app for inspecting maintenance signals in Python packages. It us
 4. Start the app with `uvicorn app.main:app --reload`.
 5. Open `http://127.0.0.1:8000`.
 
+## React and TypeScript dashboard
+
+The original page remains at `/`. A second portfolio dashboard uses React and TypeScript and reads the same FastAPI endpoints.
+
+1. In a second terminal, go to `frontend` and run `npm install` once.
+2. Run `npm run dev` there and open `http://127.0.0.1:5173` while the FastAPI server is running.
+3. For the integrated build, run `npm run build` in `frontend`, then open `http://127.0.0.1:8000/dashboard`.
+
+The dashboard summarizes tracked dependencies and project groupings, filters the portfolio, and opens each package's source-linked evidence. It does not change risk scoring.
+
 ## API keys
 
 The app loads keys from a local `.env` file in the project root. Open `.env` and replace the blank values with your own Groq and GitHub keys. `.env` is excluded from Git; never share it or commit it.
@@ -23,6 +33,8 @@ After the app has created `package_health.db` and `.env` contains `GITHUB_TOKEN`
 The CSV also has a separate `documented_status_event_in_next_12_months` label for selected packages with documented deprecation or archive events. It records whether the event falls in the next 12 months, with the event type and source link in separate columns. Blank values mean there is no curated documented event label for that row; they are not negative examples. This target is kept separate from the activity proxy.
 
 To evaluate initial ML baselines, install the updated requirements with `pip install -r requirements.txt`, then run `python scripts/train_baseline.py`. It compares release-age and commit totals with six-month trend features, holding out each entire package in turn and printing threshold tradeoffs. This avoids placing monthly rows from the same package in both training and evaluation. Treat the metrics as exploratory and do not use these models to make dependency decisions.
+
+For a tree-model comparison, run `python scripts/train_lightgbm.py` (documented events) or add `--target proxy` / `--target both`. This compares LightGBM with logistic regression on the same four features and the same leave-one-package-out evaluation. It reports AUROC, average precision, and false-alarm/missed-event tradeoffs at fixed thresholds. Held-out predictions are saved to `artifacts/lightgbm-heldout-predictions.csv` so individual package results can be inspected. The output is ignored by Git. LightGBM is an experiment only: the curated documented-event set contains few packages, so scores can change sharply depending on which package is held out. Do not connect these estimates to the live risk score without broader labels and stronger package-level validation.
 
 Optional LLM discussion review: the **AI discussion review** action on the watchlist or **Analyze recent discussions** in a package report sends a small selection of public GitHub issue text to Groq for one-time analysis, including one frequently referenced issue when the selected discussions point to it. It runs only when clicked, not during daily checks. Groq has free-tier rate limits, and available models and pricing can change. The app verifies each returned quote against fetched text and links findings to the issue.
 
