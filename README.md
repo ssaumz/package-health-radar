@@ -188,3 +188,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs Python syntax compilation, `pyt
 - Monthly watchlist training rows require a full 12-month future observation window before becoming labelable.
 - Historical cohort collection does not yet capture maintainer comment/review history or past PR/issue backlogs.
 - PyPI project links can be incomplete, and unauthenticated GitHub requests are subject to rate limits.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
