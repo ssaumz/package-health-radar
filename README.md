@@ -1,5 +1,7 @@
 # Package Health Radar
 
+GitHub Actions checks Python syntax and builds the TypeScript dashboard on pushes and pull requests to `main`.
+
 A small starter app for inspecting maintenance signals in Python packages. It uses public PyPI and GitHub data and shows a transparent heuristic score. This is an early warning indicator, not a validated probability or an ML model.
 
 ## Run locally
