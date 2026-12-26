@@ -1,131 +1,534 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Boxes, CircleAlert,
-  ExternalLink, Github, RefreshCw, Search, ShieldCheck,
+  Activity,
+  Database,
+  ExternalLink,
+  FolderKanban,
+  Github,
+  LayoutGrid,
+  Menu,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  X,
 } from 'lucide-react';
-import { getProjects, getReport, getTracked } from './api';
-import type { PackageReport, Project, TrackedPackage } from './types';
+import {
+  addTrackedPackage,
+  deleteProject,
+  getDatasetSummary,
+  getLatestReport,
+  getProjects,
+  getReport,
+  getResearchSummary,
+  getStatus,
+  getTracked,
+  removeTrackedPackage,
+} from './api';
+import { ImportModal } from './components/ImportModal';
+import { OverviewView, type PortfolioRow } from './components/OverviewView';
+import { PackageDrawer } from './components/PackageDrawer';
+import { ProjectsView } from './components/ProjectsView';
+import { ResearchView } from './components/ResearchView';
+import { ToastStack } from './components/Toast';
+import type {
+  AppStatus,
+  DatasetSummary,
+  ImportManifestResult,
+  PackageReport,
+  Project,
+  ResearchSummary,
+  ToastMessage,
+  TrackedPackage,
+} from './types';
 
-type PackageRow = TrackedPackage & { project?: string };
-
-function formatDate(value: string | null) {
-  return value ? new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : 'Not checked';
-}
-
-function scoreClass(score: number | null) {
-  if (score === null) return 'score unknown';
-  if (score >= 60) return 'score high';
-  if (score >= 30) return 'score medium';
-  return 'score low';
-}
-
-function rowsFrom(projects: Project[], unassigned: TrackedPackage[]) {
-  const rows: PackageRow[] = projects.flatMap((project) =>
-    project.dependencies.map((dependency) => ({ ...dependency, project: project.name })),
-  );
-  return [...rows, ...unassigned.map((row) => ({ ...row, project: 'Unassigned' }))];
-}
+type View = 'overview' | 'projects' | 'research';
 
 export default function App() {
-  const [rows, setRows] = useState<PackageRow[]>([]);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState<PackageReport | null>(null);
-  const [loadingName, setLoadingName] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [view, setView] = useState<View>('overview');
+  const [menuOpen, setMenuOpen] = useState(false);
 
-  async function refresh() {
+  const [tracked, setTracked] = useState<TrackedPackage[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [unassigned, setUnassigned] = useState<TrackedPackage[]>([]);
+  const [status, setStatus] = useState<AppStatus | null>(null);
+  const [dataset, setDataset] = useState<DatasetSummary | null>(null);
+  const [research, setResearch] = useState<ResearchSummary | null>(null);
+
+  const [loading, setLoading] = useState(true);
+  const [globalError, setGlobalError] = useState('');
+  const [projectFilterLink, setProjectFilterLink] = useState('all');
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerReport, setDrawerReport] = useState<PackageReport | null>(null);
+  const [drawerLoading, setDrawerLoading] = useState(false);
+  const [drawerError, setDrawerError] = useState('');
+
+  const [checkingName, setCheckingName] = useState<string | null>(null);
+  const [showImport, setShowImport] = useState(false);
+
+  const [batchState, setBatchState] = useState<{
+    active: boolean;
+    done: number;
+    total: number;
+    current: string;
+  } | null>(null);
+  const cancelBatchRef = useRef(false);
+
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const toastIdRef = useRef(0);
+
+  const pushToast = useCallback((kind: ToastMessage['kind'], text: string) => {
+    const id = ++toastIdRef.current;
+    setToasts((prev) => [...prev.slice(-3), { id, kind, text }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((item) => item.id !== id));
+    }, 3800);
+  }, []);
+
+  const refreshCore = useCallback(async () => {
     setLoading(true);
-    setError('');
+    setGlobalError('');
     try {
-      const [tracked, projectData] = await Promise.all([getTracked(), getProjects()]);
-      setProjects(projectData.projects);
-      // Keep packages that are tracked but have not yet been attached to a project.
-      const known = new Set(rowsFrom(projectData.projects, projectData.unassigned_packages).map((row) => row.package_name.toLowerCase()));
-      const additions = tracked.packages
-        .filter((row) => !known.has(row.package_name.toLowerCase()))
-        .map((row) => ({ ...row, project: 'Unassigned' }));
-      setRows([...rowsFrom(projectData.projects, projectData.unassigned_packages), ...additions]);
+      const [trackedRes, projectsRes, statusRes] = await Promise.all([
+        getTracked(),
+        getProjects(),
+        getStatus(),
+      ]);
+      setTracked(trackedRes.packages);
+      setProjects(projectsRes.projects);
+      setUnassigned(projectsRes.unassigned_packages);
+      setStatus(statusRes);
     } catch (issue) {
-      setError(issue instanceof Error ? issue.message : 'Could not load dashboard data.');
+      setGlobalError(issue instanceof Error ? issue.message : 'Could not connect to local API.');
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
-  useEffect(() => { void refresh(); }, []);
+  const refreshResearch = useCallback(async () => {
+    try {
+      const [ds, rs] = await Promise.all([getDatasetSummary(), getResearchSummary()]);
+      setDataset(ds);
+      setResearch(rs);
+    } catch {
+      // Non-critical background research stats
+    }
+  }, []);
 
-  const filtered = useMemo(
-    () => rows.filter((row) => `${row.package_name} ${row.project}`.toLowerCase().includes(query.toLowerCase())),
-    [rows, query],
+  useEffect(() => {
+    void refreshCore();
+    void refreshResearch();
+  }, [refreshCore, refreshResearch]);
+
+  // Build deduplicated portfolio rows with list of project memberships
+  const portfolioRows = useMemo<PortfolioRow[]>(() => {
+    const projectMap = new Map<string, string[]>();
+    for (const project of projects) {
+      for (const dep of project.dependencies) {
+        const key = dep.package_name.toLowerCase();
+        const existing = projectMap.get(key) ?? [];
+        if (!existing.includes(project.name)) existing.push(project.name);
+        projectMap.set(key, existing);
+      }
+    }
+    return tracked.map((pkg) => ({
+      ...pkg,
+      projects: projectMap.get(pkg.package_name.toLowerCase()) ?? [],
+    }));
+  }, [tracked, projects]);
+
+  const trackedSet = useMemo(
+    () => new Set(tracked.map((item) => item.package_name.toLowerCase())),
+    [tracked],
   );
-  const checked = rows.filter((row) => row.checked_at).length;
-  const highRisk = rows.filter((row) => (row.score ?? 0) >= 60).length;
-  const average = checked ? Math.round(rows.reduce((sum, row) => sum + (row.score ?? 0), 0) / checked) : 0;
 
-  async function openReport(name: string) {
-    setLoadingName(name);
-    setError('');
-    try { setSelected(await getReport(name)); }
-    catch (issue) { setError(issue instanceof Error ? issue.message : 'Could not load package report.'); }
-    finally { setLoadingName(''); }
+  const highRiskCount = useMemo(
+    () => tracked.filter((item) => (item.score ?? -1) >= 60).length,
+    [tracked],
+  );
+
+  const openPackage = useCallback(
+    async (name: string) => {
+      setDrawerOpen(true);
+      setDrawerReport(null);
+      setDrawerError('');
+      setDrawerLoading(true);
+      try {
+        // Prefer instant local snapshot first; fall back to live check if never checked
+        const cached = await getLatestReport(name);
+        setDrawerReport(cached);
+        setDrawerLoading(false);
+      } catch {
+        try {
+          const live = await getReport(name);
+          setDrawerReport(live);
+          void refreshCore();
+        } catch (issue) {
+          setDrawerError(issue instanceof Error ? issue.message : 'Could not load package report.');
+        } finally {
+          setDrawerLoading(false);
+        }
+      }
+    },
+    [refreshCore],
+  );
+
+  const recheckPackage = useCallback(
+    async (name: string) => {
+      setCheckingName(name);
+      if (drawerOpen && drawerReport?.name.toLowerCase() === name.toLowerCase()) {
+        setDrawerLoading(true);
+        setDrawerError('');
+      }
+      try {
+        const live = await getReport(name);
+        if (drawerOpen && (!drawerReport || drawerReport.name.toLowerCase() === name.toLowerCase())) {
+          setDrawerReport(live);
+        }
+        await refreshCore();
+        pushToast('success', `Checked ${live.name}: ${live.score}/100 (${live.level})`);
+      } catch (issue) {
+        const msg = issue instanceof Error ? issue.message : 'Live check failed.';
+        if (drawerOpen && drawerReport?.name.toLowerCase() === name.toLowerCase()) {
+          setDrawerError(msg);
+        }
+        pushToast('error', `${name}: ${msg}`);
+      } finally {
+        setCheckingName(null);
+        setDrawerLoading(false);
+      }
+    },
+    [drawerOpen, drawerReport, refreshCore, pushToast],
+  );
+
+  const handleQuickCheck = useCallback(
+    async (name: string, track: boolean) => {
+      setDrawerOpen(true);
+      setDrawerReport(null);
+      setDrawerError('');
+      setDrawerLoading(true);
+      try {
+        const live = await getReport(name);
+        setDrawerReport(live);
+        if (track) {
+          await addTrackedPackage(live.name);
+        }
+        await refreshCore();
+        pushToast(
+          'success',
+          track
+            ? `Checked & tracked ${live.name} (${live.score}/100)`
+            : `Checked ${live.name} (${live.score}/100)`,
+        );
+      } catch (issue) {
+        const msg = issue instanceof Error ? issue.message : 'Package lookup failed.';
+        setDrawerError(msg);
+        pushToast('error', msg);
+      } finally {
+        setDrawerLoading(false);
+      }
+    },
+    [refreshCore, pushToast],
+  );
+
+  const handleToggleTrack = useCallback(
+    async (name: string, isTracked: boolean) => {
+      try {
+        if (isTracked) {
+          await removeTrackedPackage(name);
+          pushToast('info', `Removed ${name} from watchlist.`);
+        } else {
+          await addTrackedPackage(name);
+          pushToast('success', `Added ${name} to watchlist.`);
+        }
+        await refreshCore();
+      } catch (issue) {
+        pushToast('error', issue instanceof Error ? issue.message : 'Could not update watchlist.');
+      }
+    },
+    [refreshCore, pushToast],
+  );
+
+  const handleRemovePackage = useCallback(
+    async (name: string) => {
+      try {
+        await removeTrackedPackage(name);
+        await refreshCore();
+        pushToast('info', `Removed ${name} from watchlist.`);
+      } catch (issue) {
+        pushToast('error', issue instanceof Error ? issue.message : 'Could not remove package.');
+      }
+    },
+    [refreshCore, pushToast],
+  );
+
+  const handleCheckBatch = useCallback(
+    async (names: string[], label: string) => {
+      if (!names.length) return;
+      cancelBatchRef.current = false;
+      setBatchState({ active: true, done: 0, total: names.length, current: names[0] });
+      let ok = 0;
+      let failed = 0;
+      for (let i = 0; i < names.length; i++) {
+        if (cancelBatchRef.current) break;
+        const pkg = names[i];
+        setBatchState({ active: true, done: i, total: names.length, current: pkg });
+        try {
+          await getReport(pkg);
+          ok += 1;
+        } catch {
+          failed += 1;
+        }
+        setBatchState({ active: true, done: i + 1, total: names.length, current: pkg });
+      }
+      const wasCancelled = cancelBatchRef.current;
+      setBatchState(null);
+      await refreshCore();
+      pushToast(
+        failed ? 'info' : 'success',
+        wasCancelled
+          ? `Stopped checking ${label}: ${ok} updated.`
+          : `Finished checking ${label}: ${ok} updated${failed ? `, ${failed} failed` : ''}.`,
+      );
+    },
+    [refreshCore, pushToast],
+  );
+
+  const handleImported = useCallback(
+    async (result: ImportManifestResult, checkNow: boolean) => {
+      setShowImport(false);
+      await refreshCore();
+      const extra = result.ignored_entries ? ` (${result.ignored_entries} skipped)` : '';
+      pushToast('success', `${result.message}${extra}`);
+      if (checkNow && result.added.length > 0) {
+        await handleCheckBatch(result.added, result.project_name);
+      }
+    },
+    [refreshCore, handleCheckBatch, pushToast],
+  );
+
+  const handleDeleteProject = useCallback(
+    async (projectName: string) => {
+      try {
+        await deleteProject(projectName);
+        if (projectFilterLink === projectName) setProjectFilterLink('all');
+        await refreshCore();
+        pushToast('info', `Deleted project group "${projectName}". Tracked packages remain in watchlist.`);
+      } catch (issue) {
+        pushToast('error', issue instanceof Error ? issue.message : 'Could not delete project.');
+      }
+    },
+    [projectFilterLink, refreshCore, pushToast],
+  );
+
+  function switchView(next: View) {
+    setView(next);
+    setMenuOpen(false);
+    if (next === 'research') void refreshResearch();
   }
 
   return (
     <div className="app-shell">
-      <aside className="sidebar">
-        <a className="brand" href="/"><span className="brand-icon"><Activity size={19} /></span><span>package<span className="brand-light">radar</span></span></a>
-        <div className="side-label">WORKSPACE</div>
-        <a className="side-link active" href="#overview"><Boxes size={17} /> Portfolio overview</a>
-        <a className="side-link" href="/#tracked-list"><ShieldCheck size={17} /> Original project view</a>
-        <div className="sidebar-bottom">
-          <div className="status-dot" /> Local API connected when server is running
-          <a href="https://github.com/ssaumz/package-health-radar" target="_blank" rel="noreferrer"><Github size={15} /> Source on GitHub <ExternalLink size={13} /></a>
+      <div className="mobile-topbar">
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, fontWeight: 800, fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
+          <span className="brand-mark" style={{ width: 28, height: 28, borderRadius: 8 }}>
+            <Activity size={16} />
+          </span>
+          package<span style={{ color: 'var(--mint)' }}>radar</span>
+        </span>
+        <button className="mobile-menu-btn" onClick={() => setMenuOpen((v) => !v)} aria-label="Toggle navigation">
+          {menuOpen ? <X size={18} /> : <Menu size={18} />}
+        </button>
+      </div>
+
+      <div className={`mobile-backdrop ${menuOpen ? 'open' : ''}`} onClick={() => setMenuOpen(false)} />
+
+      <aside className={`sidebar ${menuOpen ? 'open' : ''}`}>
+        <button className="brand" onClick={() => switchView('overview')}>
+          <span className="brand-mark">
+            <Activity size={19} />
+          </span>
+          <span>
+            <span className="brand-name">
+              package<span>radar</span>
+            </span>
+            <span className="brand-sub">HEALTH INTELLIGENCE</span>
+          </span>
+        </button>
+
+        <div className="nav-label">Workspace</div>
+        <button
+          type="button"
+          className={`nav-item ${view === 'overview' ? 'active' : ''}`}
+          onClick={() => switchView('overview')}
+        >
+          <LayoutGrid size={17} />
+          Portfolio overview
+          {highRiskCount > 0 ? (
+            <span className="nav-badge danger">{highRiskCount}</span>
+          ) : (
+            <span className="nav-badge">{tracked.length}</span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          className={`nav-item ${view === 'projects' ? 'active' : ''}`}
+          onClick={() => switchView('projects')}
+        >
+          <FolderKanban size={17} />
+          Projects
+          <span className="nav-badge">{projects.length}</span>
+        </button>
+
+        <button
+          type="button"
+          className={`nav-item ${view === 'research' ? 'active' : ''}`}
+          onClick={() => switchView('research')}
+        >
+          <Database size={17} />
+          Research &amp; data
+        </button>
+
+        <button type="button" className="sidebar-cta" onClick={() => { setMenuOpen(false); setShowImport(true); }}>
+          <Plus size={15} /> Import manifest
+        </button>
+
+        <div className="nav-label" style={{ marginTop: 12 }}>System</div>
+        <button
+          type="button"
+          className="nav-item"
+          onClick={() => {
+            void refreshCore();
+            void refreshResearch();
+            pushToast('info', 'Refreshed local snapshots and status.');
+          }}
+        >
+          <RefreshCw size={16} className={loading ? 'spin' : ''} />
+          Sync local data
+        </button>
+        <a className="nav-item" href="/classic">
+          <ShieldCheck size={16} />
+          Classic view
+          <ExternalLink size={12} style={{ marginLeft: 'auto', opacity: 0.6 }} />
+        </a>
+
+        <div className="sidebar-status">
+          <div className="status-row">
+            <span>Local API</span>
+            <span className="status-pill">
+              <span className={`dot ${status ? 'ok' : 'off'}`} />
+              {status ? 'Connected' : 'Offline'}
+            </span>
+          </div>
+          <div className="status-row">
+            <span>GitHub token</span>
+            <span className="status-pill">
+              <span className={`dot ${status?.github_token_configured ? 'ok' : 'warn'}`} />
+              {status?.github_token_configured ? 'Ready' : 'Unset'}
+            </span>
+          </div>
+          <div className="status-row">
+            <span>AI agent</span>
+            <span className="status-pill">
+              <span className={`dot ${status?.llm_configured ? 'ok' : 'warn'}`} />
+              {status?.llm_configured ? status.llm_provider : 'Not set'}
+            </span>
+          </div>
+          <div className="sidebar-links">
+            <span>{status?.snapshot_count ?? 0} snapshots</span>
+            <a href="https://github.com/ssaumz/package-health-radar" target="_blank" rel="noreferrer">
+              <Github size={13} /> Source
+            </a>
+          </div>
         </div>
       </aside>
 
-      <main className="main-content" id="overview">
-        <header className="page-header">
-          <div><p className="crumb">DEPENDENCY INTELLIGENCE <span>/</span> OVERVIEW</p><h1>Portfolio overview</h1><p className="subtitle">See maintenance signals across your projects, then open the evidence.</p></div>
-          <button className="refresh-button" onClick={() => void refresh()} disabled={loading}><RefreshCw size={16} className={loading ? 'spin' : ''} /> Refresh data</button>
-        </header>
+      <main className="main-content">
+        {globalError && (
+          <div className="alert-banner">
+            {globalError}
+            <button className="btn btn-sm" style={{ marginLeft: 'auto' }} onClick={() => void refreshCore()}>
+              Retry
+            </button>
+          </div>
+        )}
 
-        {error && <div className="error-banner"><CircleAlert size={17} /> {error}</div>}
+        {view === 'overview' && (
+          <OverviewView
+            rows={portfolioRows}
+            projects={projects}
+            loading={loading}
+            checkingName={checkingName}
+            batchState={batchState}
+            initialProjectFilter={projectFilterLink}
+            onClearProjectFilter={() => setProjectFilterLink('all')}
+            onQuickCheck={handleQuickCheck}
+            onOpenPackage={(name) => void openPackage(name)}
+            onRecheckPackage={recheckPackage}
+            onRemovePackage={handleRemovePackage}
+            onCheckBatch={handleCheckBatch}
+            onCancelBatch={() => {
+              cancelBatchRef.current = true;
+            }}
+            onOpenImport={() => setShowImport(true)}
+          />
+        )}
 
-        <section className="metrics" aria-label="Portfolio summary">
-          <article className="metric-card"><div className="metric-top"><span>Tracked dependencies</span><Boxes size={17} /></div><strong>{rows.length}</strong><small>across {projects.length} imported projects</small></article>
-          <article className="metric-card"><div className="metric-top"><span>Need review</span><CircleAlert size={17} /></div><strong>{highRisk}</strong><small>heuristic score at or above 60</small></article>
-          <article className="metric-card"><div className="metric-top"><span>Average score</span><Activity size={17} /></div><strong>{average}<em>/100</em></strong><small>among {checked} checked dependencies</small></article>
-          <article className="metric-card"><div className="metric-top"><span>Coverage</span><ShieldCheck size={17} /></div><strong>{rows.length ? Math.round(checked / rows.length * 100) : 0}<em>%</em></strong><small>dependencies with a saved check</small></article>
-        </section>
+        {view === 'projects' && (
+          <ProjectsView
+            projects={projects}
+            unassigned={unassigned}
+            onOpenImport={() => setShowImport(true)}
+            onOpenPackage={(name) => void openPackage(name)}
+            onFilterInOverview={(projectName) => {
+              setProjectFilterLink(projectName);
+              setView('overview');
+            }}
+            onCheckProject={handleCheckBatch}
+            onDeleteProject={handleDeleteProject}
+            batchActive={Boolean(batchState?.active)}
+          />
+        )}
 
-        <section className="portfolio-panel">
-          <div className="panel-header"><div><p className="overline">YOUR DEPENDENCY PORTFOLIO</p><h2>Packages to keep an eye on</h2></div><label className="search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Filter packages or projects" /></label></div>
-          <div className="table-wrap"><table><thead><tr><th>PACKAGE</th><th>PROJECT</th><th>RISK SIGNALS</th><th>LAST CHECKED</th><th></th></tr></thead><tbody>
-            {filtered.map((row) => <tr key={`${row.project}-${row.package_name}`} onClick={() => void openReport(row.package_name)} tabIndex={0} onKeyDown={(event) => { if (event.key === 'Enter') void openReport(row.package_name); }}>
-              <td><div className="package-cell"><span className={scoreClass(row.score)}>{row.score ?? '—'}</span><strong>{row.package_name}</strong></div></td>
-              <td><span className="project-pill">{row.project}</span></td>
-              <td>{row.alert ? <span className="risk-label"><ArrowUpRight size={14} /> {row.alert}</span> : row.score === null ? <span className="muted">Waiting for first check</span> : <span className="healthy-label"><ArrowDownRight size={14} /> {row.score >= 30 ? 'Review signals' : 'No strong warning'}</span>}</td>
-              <td className="date-cell">{formatDate(row.checked_at)}</td>
-              <td><button className="row-action" aria-label={`Open ${row.package_name} report`}>{loadingName === row.package_name ? <RefreshCw size={16} className="spin" /> : <ArrowRight size={17} />}</button></td>
-            </tr>)}
-            {!filtered.length && <tr><td colSpan={5} className="empty">{loading ? 'Loading your dependency portfolio…' : 'No packages match this filter.'}</td></tr>}
-          </tbody></table></div>
-          <div className="panel-foot"><span><span className="live-dot" /> Updated from saved local checks</span><span>Scores are heuristic indicators, not probabilities</span></div>
-        </section>
+        {view === 'research' && (
+          <ResearchView dataset={dataset} research={research} loading={loading && !dataset} />
+        )}
 
-        {selected && <div className="modal-backdrop" onClick={() => setSelected(null)}><section className="detail-modal" onClick={(event) => event.stopPropagation()}>
-          <button className="modal-close" onClick={() => setSelected(null)}>Close</button>
-          <p className="overline">PACKAGE EVIDENCE</p><div className="detail-heading"><div><h2>{selected.name}</h2><p>{selected.summary} · {selected.version || 'version unknown'}</p></div><span className={scoreClass(selected.score)}>{selected.score}<small>/100</small></span></div>
-          <p className="score-note">{selected.score_note}</p>
-          <div className="signal-list">{selected.signals.map((signal) => <article className="signal-row" key={signal.label}><div><strong>{signal.label}</strong><p>{signal.detail}</p></div><span className={signal.effect === 'raises' ? 'signal-risk' : 'signal-context'}>{signal.value}</span></article>)}</div>
-          <div className="source-links">{selected.evidence.map((item) => <a href={item.url} target="_blank" rel="noreferrer" key={item.url}>{item.label}<ExternalLink size={13} /></a>)}</div>
-          <p className="detail-date">Checked {new Date(selected.checked_at).toLocaleString()}</p>
-        </section></div>}
-
-        <footer className="page-foot">Package Health Radar <span>·</span> Evidence first, human review always</footer>
+        <footer className="page-footer">
+          <span>Package Health Radar · Evidence-first maintenance monitoring</span>
+          <span>
+            Heuristic indicator, not a probability of abandonment ·{' '}
+            <a href="/classic" style={{ color: 'var(--accent)', textDecoration: 'none' }}>Classic page</a>
+          </span>
+        </footer>
       </main>
+
+      {drawerOpen && (
+        <PackageDrawer
+          report={drawerReport}
+          loading={drawerLoading}
+          error={drawerError}
+          tracked={drawerReport ? trackedSet.has(drawerReport.name.toLowerCase()) : false}
+          status={status}
+          onClose={() => setDrawerOpen(false)}
+          onRecheck={recheckPackage}
+          onToggleTrack={handleToggleTrack}
+          onAnalysisSaved={(name) => {
+            pushToast('success', `Saved AI investigation for ${name}.`);
+            void refreshCore();
+          }}
+        />
+      )}
+
+      {showImport && (
+        <ImportModal
+          onClose={() => setShowImport(false)}
+          onImported={(result, checkNow) => void handleImported(result, checkNow)}
+        />
+      )}
+
+      <ToastStack toasts={toasts} />
     </div>
   );
 }

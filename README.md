@@ -1,77 +1,190 @@
 # Package Health Radar
 
-GitHub Actions checks Python syntax, runs the Python test suite, and builds the TypeScript dashboard on pushes and pull requests to `main`.
+An end-to-end Python dependency health monitoring app combining live PyPI/GitHub signals, a transparent 0–100 heuristic risk score, project-grouped watchlists, a React + TypeScript dashboard, an on-demand tool-using AI maintenance investigator, an MCP server, and a reproducible ML research pipeline.
 
-A small starter app for inspecting maintenance signals in Python packages. It uses public PyPI and GitHub data and shows a transparent heuristic score. This is an early warning indicator, not a validated probability or an ML model.
+> **Early warning, not an oracle:** Live scores are transparent rule-based indicators linking back to public source evidence. Historical ML experiments and AI discussion reviews are kept strictly separate for human review.
 
-## Run locally
+![CI](https://github.com/ssaumz/package-health-radar/actions/workflows/ci.yml/badge.svg)
 
-1. Install Python 3.10 or newer.
-2. From this folder, create and activate a virtual environment.
-3. Install dependencies with `pip install -r requirements.txt`.
-4. Start the app with `uvicorn app.main:app --reload`.
-5. Open `http://127.0.0.1:8000`.
+## Architecture
 
-## React and TypeScript dashboard
+```mermaid
+flowchart LR
+    UI["React + TS Dashboard\n(Overview · Projects · Research)"] --> API["FastAPI App\n(app/main.py)"]
+    Classic["Classic Page\n(/classic)"] --> API
+    MCP["MCP Client\n(stdio)"] --> MCPS["MCP Server\n(app/mcp_server.py)"]
 
-The original page remains at `/`. A second portfolio dashboard uses React and TypeScript and reads the same FastAPI endpoints.
+    API --> DB[("SQLite\npackage_health.db")]
+    API --> Scoring["Scoring & Evidence\n(app/scoring.py)"]
+    API --> Manifests["Manifest Parser\n(app/manifests.py)"]
+    API --> Scheduler["Daily Scheduler\n(app/scheduler.py)"]
+    API --> Agent["AI Discussion Agent\n(app/agent.py)"]
+    API --> External["PyPI & GitHub API\n(app/external.py)"]
+    MCPS --> Agent
+    Agent --> External
+    Agent --> LLM["Groq / OpenAI / Ollama"]
+    Dataset["Dataset & Research\n(app/dataset.py)"] --> DB
+    API --> Dataset
+```
 
-1. In a second terminal, go to `frontend` and run `npm install` once.
-2. Run `npm run dev` there and open `http://127.0.0.1:5173` while the FastAPI server is running.
-3. For the integrated build, run `npm run build` in `frontend`, then open `http://127.0.0.1:8000/dashboard`.
+## Key Features
 
-The dashboard summarizes tracked dependencies and project groupings, filters the portfolio, and opens each package's source-linked evidence. It does not change risk scoring.
+- **Portfolio Overview (`/`)** — Quick-check any PyPI package live (with optional auto-track), clickable KPI cards, risk/alert/project filters, sorting, score delta indicators (`+24` / `-8`), inline re-check/remove actions, and sequential batch checks with progress bar and cancel control.
+- **Slide-over Package Drawer** — Loads instantly from the latest saved snapshot (`GET /api/package/{name}/latest`) with a **Re-check live** action, Track/Untrack toggle, and three tabs:
+  - **Signals & evidence** — Transparent breakdown of archive/inactive status, release age, commit activity, stale open PRs, and unanswered stale issues, each linked to PyPI and filtered GitHub views.
+  - **History** — Interactive SVG trend chart with hover tooltips, 60-point alert threshold line, and check history table.
+  - **AI investigator** — On-demand runs of the bounded tool-using agent (`POST /api/package/{name}/discussions`) showing recommendation badge, tool trace chips, verbatim-verified quotes with source links, and collapsible history of previous reviews.
+- **Project Groups** — Drag-and-drop import for `requirements.txt` and `pyproject.toml` (PEP 621, Poetry, `dependency-groups`) without installing packages. Shared dependencies keep a single watchlist entry; project cards display health distribution bars, average scores, one-click project checks, and safe group deletion.
+- **Research & Data Hub** — Surfaces the live watchlist training dataset (plus CSV download), historical backfill stats, Top PyPI cohort collection progress, and the real discussion benchmark confusion matrix.
+- **Daily Background Checks & Alerts** — Checks tracked packages on startup and every 24 hours while the local server runs, raising alerts when scores hit `>= 60` or jump by `>= 20` points between checks.
+- **MCP Server** — Exposes the same read-only repository inspection, issue search, and issue thread reading tools over stdio via `python -m app.mcp_server`.
 
-## Run the tests
+## Quickstart
 
-Install development dependencies with `pip install -r requirements-dev.txt`, then run `python -m pytest -q`. The tests cover risk-score thresholds and dependency parsing without calling PyPI, GitHub, or an LLM provider.
+### 1. Backend setup
 
-## API keys
+Requires Python 3.10+.
 
-The app loads keys from a local `.env` file in the project root. Open `.env` and replace the blank values with your own Groq and GitHub keys. `.env` is excluded from Git; never share it or commit it.
+```bash
+python -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env        # Add GITHUB_TOKEN and LLM provider keys (optional)
+```
 
-`GITHUB_TOKEN` increases the GitHub API rate limit. For historical backfill, give its fine-grained token read-only access to public repository metadata, issues, and contents. The investigation agent supports `LLM_PROVIDER=groq` with `GROQ_API_KEY`, `LLM_PROVIDER=openai` with `OPENAI_API_KEY`, and `LLM_PROVIDER=ollama` with a local OpenAI-compatible Ollama service. Set the provider's model variable in `.env`; examples are in `.env.example`.
+### 2. Build the React + TypeScript dashboard
 
-## Build and evaluate historical ML examples
+Requires Node.js 18+.
 
-After the app has created `package_health.db` and `.env` contains `GITHUB_TOKEN`, run `python scripts/backfill_historical_dataset.py`. It gathers up to 180 monthly commit windows from GitHub and release dates from PyPI for tracked packages, plus curated controls including `pycrypto`, `nose`, `pep8`, `flask-script`, `onedrivesdk`, `google-generativeai`, `boto`, `pyrogram`, `gurobipy-stubs`, and `typed-ast`. With ten tracked packages this makes roughly 3,600 GitHub API calls from scratch, so use the token and let the script finish. Reruns reuse existing package rows; use `--refresh` to rebuild them with updated source data. Samples before a package's first PyPI release are excluded. The labels are activity-based research proxies, not confirmed abandonment. Keep `dataset_role` out of model features; it is provenance metadata.
+```bash
+cd frontend
+npm install
+npm run build
+cd ..
+```
 
-The CSV also has a separate `documented_status_event_in_next_12_months` label for selected packages with documented deprecation or archive events. It records whether the event falls in the next 12 months, with the event type and source link in separate columns. Blank values mean there is no curated documented event label for that row; they are not negative examples. This target is kept separate from the activity proxy.
+### 3. Start the app
 
-The historical evaluation targets are defined in [the maintenance outcome definition](docs/maintenance-outcome-definition.md). It keeps dated, documented shutdown events separate from a strict 12-month no-release/no-commit/no-maintainer-response activity proxy. Both need complete future-window evidence, and neither is described as confirmed abandonment.
+```bash
+uvicorn app.main:app --reload
+```
 
-## Build the package history store
+Open:
+- **http://127.0.0.1:8000/** — Integrated React + TypeScript dashboard (also at `/dashboard`)
+- **http://127.0.0.1:8000/classic** — Original single-page view
+- **http://127.0.0.1:8000/docs** — Interactive OpenAPI docs
 
-`datasets/package-cohort-top-pypi.csv` is a frozen cohort of 250 names from the monthly [Top PyPI Packages ranking](https://hugovk.dev/top-pypi-packages/). Run `python scripts/collect_package_history.py --limit 25` for a small first batch, or `--limit 250` for the complete cohort. The collector stores monthly commit and release counts in the local, Git-ignored `datasets/package-history.sqlite3` database and resumes from saved months if interrupted. It requests 36 complete months by default; expect several thousand GitHub requests for the full cohort and possible rate-limit pauses. Use `python scripts/analyze_package_history.py` for a first SQL coverage summary.
+For frontend hot-reload during development, keep FastAPI running on port `8000` and run `npm run dev` inside `frontend/` (`http://127.0.0.1:5173`).
 
-The first collection pass does not yet fetch the history of maintainer comments and reviews. Those values remain unknown in SQLite, and the collector does not produce inactivity labels. The current score also uses historical issue and pull-request backlog signals that this pass does not reconstruct, so this activity history alone is not yet a backtest of the full score. Those are explicit next data-collection gaps.
+## Project Structure
 
-To evaluate initial ML baselines, install the updated requirements with `pip install -r requirements.txt`, then run `python scripts/train_baseline.py`. It compares release-age and commit totals with six-month trend features, holding out each entire package in turn and printing threshold tradeoffs. This avoids placing monthly rows from the same package in both training and evaluation. Treat the metrics as exploratory and do not use these models to make dependency decisions.
+```text
+app/
+├── main.py          # FastAPI entrypoint, lifespan hook, HTTP routes, re-exports
+├── config.py        # Paths, .env loading, starter packages, curated repos, LLM status
+├── db.py            # SQLite schema, connection manager, package enrichment helper
+├── external.py      # Public PyPI & GitHub API fetchers and discussion loader
+├── scoring.py       # Heuristic risk score, evidence link builder, alert rules
+├── manifests.py     # requirements.txt & pyproject.toml parser
+├── discussions.py   # One-shot LLM extraction & exact-quote validation
+├── agent.py         # Bounded 4-step tool-using maintenance investigator agent
+├── dataset.py       # Watchlist training row builder & local research artifact summary
+├── scheduler.py     # 24-hour background snapshot loop
+└── mcp_server.py    # Stdio MCP server exposing read-only investigation tools
 
-For a tree-model comparison, run `python scripts/train_lightgbm.py` (documented events) or add `--target proxy` / `--target both`. This compares LightGBM with logistic regression on the same four features and the same leave-one-package-out evaluation. It reports AUROC, average precision, and false-alarm/missed-event tradeoffs at fixed thresholds. Held-out predictions are saved to `artifacts/lightgbm-heldout-predictions.csv` so individual package results can be inspected. The output is ignored by Git. LightGBM is an experiment only: the curated documented-event set contains few packages, so scores can change sharply depending on which package is held out. Do not connect these estimates to the live risk score without broader labels and stronger package-level validation.
+frontend/            # React 18 + TypeScript + Vite dashboard
+├── src/App.tsx
+├── src/api.ts
+├── src/types.ts
+├── src/styles.css
+└── src/components/  # OverviewView, ProjectsView, ResearchView, PackageDrawer, HistoryChart, ImportModal, ScoreBadge, Toast
 
-The package report's **Analyze recent discussions** action now runs a bounded tool-using agent. It can inspect repository status, search issues inside that repository, and read an issue thread before returning a structured assessment and exact-quote findings. The server limits the agent to four tool rounds and the repository selected by the app. Quotes are checked against fetched source text before display. Configure `LLM_PROVIDER=groq` or `openai`; `LLM_PROVIDER=ollama` uses the local OpenAI-compatible endpoint in `OLLAMA_BASE_URL` and model in `OLLAMA_MODEL`. LLM calls run only when requested, not during daily checks.
+scripts/             # Historical backfill, cohort collector, ML baselines & LLM evals
+datasets/            # Curated cohorts, historical CSV, eval fixtures
+docs/                # Maintenance outcome definitions
+tests/               # Offline pytest suite (scoring, manifests, agent, evals, API endpoints)
+```
 
-The same read-only tools are exposed over MCP for compatible local clients. Install the current requirements, then run `python -m app.mcp_server`; it communicates over stdio and exposes repository inspection, issue search, and issue reading. Set `GITHUB_TOKEN` in `.env` to increase GitHub's API allowance.
+## Configuration (`.env`)
 
-The one-shot extractor benchmark remains available as `python scripts/evaluate_discussions.py`; it is a prompt smoke test, not the deployed agent evaluation. Evaluate the tool-using agent with `python scripts/evaluate_discussion_agent.py --limit 2` for a small run, or omit `--limit` to attempt the full pilot set. The agent evaluator saves per-case tool traces, summaries, exact-quote validation, and per-repository results in ignored `artifacts/discussion-agent-eval-results.json`. It stops and saves a partial report on provider errors; resume at a fixture offset with `--start`. Labels are provisional single-review annotations, and the small, selected set does not support broad performance claims.
+Copy `.env.example` to `.env` (`.env` is Git-ignored — never commit real keys):
 
-## What the MVP does
+| Variable | Purpose |
+| --- | --- |
+| `GITHUB_TOKEN` | Raises GitHub API rate limits (recommended for batch checks and historical backfill; read-only public access is enough). |
+| `LLM_PROVIDER` | `groq` (default), `openai`, or `ollama` for the on-demand discussion agent. |
+| `GROQ_API_KEY` / `GROQ_MODEL` | Groq API configuration (default model: `openai/gpt-oss-20b`). |
+| `OPENAI_API_KEY` / `OPENAI_MODEL` | OpenAI API configuration (default model: `gpt-4.1-mini`). |
+| `OLLAMA_BASE_URL` / `OLLAMA_MODEL` | Local OpenAI-compatible Ollama configuration (default: `http://127.0.0.1:11434/v1`, `qwen2.5:7b`). |
+| `PACKAGE_RADAR_DB` | Optional override for the SQLite database path (defaults to `package_health.db`). |
 
-- Looks up package metadata from PyPI.
-- Finds a GitHub repository from PyPI project links.
-- Checks latest release age, recent commits, and open issue count.
-- Checks explicit maintenance status from GitHub's archived flag and PyPI's inactive classifier; absence of these flags is not proof of active maintenance.
-- Shows stale open pull requests and unanswered stale issues as counts and shares of the open backlog; high shares add weak risk signals.
-- Produces a 0–100 heuristic risk score with the signals and source links.
-- Saves each check locally in SQLite and plots up to 30 saved scores for that package.
-- Includes a starter watchlist and checks tracked packages daily while the local server is running.
-- Imports dependencies from `requirements.txt` and `pyproject.toml` into named project groups without installing them; shared dependencies still have one watchlist entry.
-- Flags a score of 60 or higher, or a rise of at least 20 points between saved checks.
-- Can optionally inspect recent public GitHub issue discussions with Groq; this is separate from the heuristic score.
-- Saves the last 10 LLM discussion reviews per package, including verified quotes and source links.
-- Exports monthly feature rows with a 12-month inactivity proxy label once enough future snapshots exist.
+LLM calls run **only** when you click **Investigate signals** — never during daily checks.
 
-## Current limitations
+## Key API Endpoints
 
-Snapshots stay in `package_health.db` on this device. The daily checker runs only while the local server is running; it checks tracked packages at startup and every 24 hours after that. The historical inactivity label is a research proxy, not a verified abandonment label. The first ML baseline is for package-held-out evaluation only and is not connected to the app's risk score. Monthly feature rows become labelable after a 12-month outcome window. PyPI project links can be incomplete, and GitHub API limits can affect lookups.
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/health` | Basic server health check |
+| `GET` | `/api/status` | Non-secret config status and local DB counts |
+| `GET` | `/api/package/{name}` | Live PyPI + GitHub check, saves a new snapshot |
+| `GET` | `/api/package/{name}/latest` | Instant report from the latest saved snapshot (`cached: true`) |
+| `GET` | `/api/history/{name}` | Last 30 saved risk score snapshots |
+| `POST` | `/api/package/{name}/discussions` | Run the tool-using AI maintenance investigator |
+| `GET` | `/api/discussion-history/{name}` | Last 10 saved AI discussion reviews and tool traces |
+| `GET` | `/api/tracked` | Watchlist with latest score, delta, level, and alert |
+| `POST` / `DELETE` | `/api/tracked/{name}` | Add or remove a package from the watchlist |
+| `POST` | `/api/import-manifest` | Parse and import `requirements.txt` or `pyproject.toml` into a project |
+| `GET` | `/api/projects` | Project groupings and unassigned watchlist packages |
+| `DELETE` | `/api/projects/{project_name}` | Delete a project group (keeps shared packages tracked) |
+| `GET` | `/api/dataset/summary` | Live watchlist training dataset summary |
+| `GET` | `/api/dataset/training.csv` | Download labeled watchlist rows as CSV |
+| `GET` | `/api/research/summary` | Local historical dataset, cohort, and benchmark metrics |
+
+## AI Investigator & MCP Server
+
+The package drawer's **Investigate signals** action runs a read-only agent limited to 4 tool rounds scoped strictly to the selected repository:
+1. `inspect_repository` — archived flag, latest push date, recent releases and commits.
+2. `search_issues` — search public issues for maintenance topics.
+3. `read_issue_thread` — read an issue and up to five recent comments.
+
+Every quote returned by the model is checked verbatim against fetched source text before display (`validate_findings`).
+
+Run the same tools over stdio for compatible MCP clients:
+
+```bash
+python -m app.mcp_server
+```
+
+## Research Pipeline & Evaluations
+
+Outcome definitions live in [docs/maintenance-outcome-definition.md](docs/maintenance-outcome-definition.md), keeping dated documented shutdown/deprecation events strictly separate from the 12-month inactivity proxy.
+
+- **Historical backfill:** `python scripts/backfill_historical_dataset.py` builds `datasets/package-health-historical.csv` using tracked packages plus curated deprecated/archived controls (`pycrypto`, `nose`, `pep8`, `flask-script`, `onedrivesdk`, `google-generativeai`, `boto`, `pyrogram`, `gurobipy-stubs`, `typed-ast`). Reruns reuse saved rows; pass `--refresh` to rebuild.
+- **Top PyPI cohort collector:** `python scripts/collect_package_history.py --limit 25` (or `--limit 250`) populates the resumable local SQLite store `datasets/package-history.sqlite3` from `datasets/package-cohort-top-pypi.csv`. Inspect coverage with `python scripts/analyze_package_history.py`.
+- **ML baselines:**
+  - `python scripts/train_baseline.py` — logistic regression baseline with leave-one-package-out validation.
+  - `python scripts/train_lightgbm.py` (`--target proxy` or `--target both`) — compares LightGBM against logistic regression and saves held-out predictions to `artifacts/lightgbm-heldout-predictions.csv`.
+- **LLM discussion benchmarks:**
+  - `python scripts/evaluate_discussions.py` — one-shot extractor smoke test on real/synthetic fixtures.
+  - `python scripts/evaluate_discussion_agent.py --limit 2` — evaluates the tool-using agent, saving traces and exact-quote checks to `artifacts/discussion-agent-eval-results.json` (resume with `--start`).
+
+## Testing & CI
+
+Install dev dependencies and run the offline test suite (no PyPI, GitHub, or LLM network calls):
+
+```bash
+pip install -r requirements-dev.txt
+python -m compileall -q app scripts
+python -m pytest -q
+npm run build --prefix frontend
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs Python syntax compilation, `pytest`, and the TypeScript dashboard build on every push and pull request to `main`.
+
+## Limitations
+
+- Snapshots stay locally in `package_health.db`, and daily checks run only while the local server is running.
+- The live 0–100 score is a transparent heuristic, not a validated abandonment probability; exploratory ML models are intentionally not wired into live scoring.
+- Monthly watchlist training rows require a full 12-month future observation window before becoming labelable.
+- Historical cohort collection does not yet capture maintainer comment/review history or past PR/issue backlogs.
+- PyPI project links can be incomplete, and unauthenticated GitHub requests are subject to rate limits.
