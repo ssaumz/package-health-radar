@@ -350,68 +350,18 @@ def age_days(value: str | None) -> int | None:
         return None
 
 
-@app.get("/")
-def home() -> FileResponse:
-    return FileResponse(os.path.join(ROOT, "static", "index.html"))
-
-
-@app.get("/dashboard")
-def dashboard() -> FileResponse:
-    return FileResponse(os.path.join(ROOT, "static", "dashboard-dist", "index.html"))
-
-
-@app.get("/api/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
-
-
-@app.get("/api/package/{package_name}")
-def package_report(package_name: str, _: str = Query(default="", alias="_")) -> dict[str, Any]:
-    package_name = package_name.strip()
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,199}", package_name):
-        raise HTTPException(status_code=400, detail="Enter a valid package name.")
-
-    encoded = urllib.parse.quote(package_name, safe="")
-    pypi = fetch_json(f"https://pypi.org/pypi/{encoded}/json")
-    info = pypi.get("info", {})
-    repo = github_repo_from_pypi(info, package_name)
-    if not repo:
-        raise HTTPException(status_code=422, detail="PyPI has no GitHub repository link for this package yet.")
-
-    api_base = f"https://api.github.com/repos/{repo}"
-    repository = fetch_json(api_base)
-    releases = fetch_json(api_base + "/releases?per_page=1")
-    commits = fetch_json(api_base + "/commits?per_page=100")
-    stale_cutoff = (datetime.now(timezone.utc) - timedelta(days=90)).date().isoformat()
-    stale_query = urllib.parse.urlencode({
-        "q": f"repo:{repo} is:pr is:open updated:<{stale_cutoff}",
-        "per_page": 1,
-    })
-    stale_pull_requests = fetch_json("https://api.github.com/search/issues?" + stale_query).get("total_count", 0)
-    open_pr_query = urllib.parse.urlencode({
-        "q": f"repo:{repo} is:pr is:open",
-        "per_page": 1,
-    })
-    open_pull_requests = fetch_json("https://api.github.com/search/issues?" + open_pr_query).get("total_count", 0)
-    unanswered_query = urllib.parse.urlencode({
-        "q": f"repo:{repo} is:issue is:open comments:0 updated:<{stale_cutoff}",
-        "per_page": 1,
-    })
-    unanswered_stale_issues = fetch_json("https://api.github.com/search/issues?" + unanswered_query).get("total_count", 0)
-    open_issues = max(0, repository.get("open_issues_count", 0) - open_pull_requests)
-    stale_pull_rate = stale_pull_requests / open_pull_requests if open_pull_requests else 0
-    unanswered_issue_rate = unanswered_stale_issues / open_issues if open_issues else 0
-    github_archived = bool(repository.get("archived"))
-    pypi_inactive = "Development Status :: 7 - Inactive" in (info.get("classifiers") or [])
-    release_date = releases[0].get("published_at") if releases else None
-    release_age = age_days(release_date)
-    recent_commits = sum(
-        1 for item in commits
-        if item.get("commit", {}).get("author", {}).get("date")
-        and age_days(item["commit"]["author"]["date"]) is not None
-        and age_days(item["commit"]["author"]["date"]) <= 365
-    )
-
+def calculate_risk_score(
+    *,
+    github_archived: bool,
+    pypi_inactive: bool,
+    release_age: int | None,
+    recent_commits: int,
+    stale_pull_requests: int,
+    open_pull_requests: int,
+    unanswered_stale_issues: int,
+    open_issues: int,
+) -> tuple[int, str, list[dict[str, Any]]]:
+    """Build the transparent heuristic score and its evidence signals."""
     points = 0
     signals = []
     if github_archived or pypi_inactive:
@@ -463,6 +413,7 @@ def package_report(package_name: str, _: str = Query(default="", alias="_")) -> 
         detail = "Regular commit activity was found."
     signals.append({"label": "Commits in last year", "value": recent_commits, "effect": effect, "detail": detail})
 
+    stale_pull_rate = stale_pull_requests / open_pull_requests if open_pull_requests else 0
     if stale_pull_requests >= 3 and stale_pull_rate >= 0.25:
         points += 12
         pr_effect = "raises"
@@ -477,6 +428,7 @@ def package_report(package_name: str, _: str = Query(default="", alias="_")) -> 
         "detail": pr_detail,
     })
 
+    unanswered_issue_rate = unanswered_stale_issues / open_issues if open_issues else 0
     if unanswered_stale_issues >= 3 and unanswered_issue_rate >= 0.20:
         points += 8
         issue_effect = "raises"
@@ -490,15 +442,83 @@ def package_report(package_name: str, _: str = Query(default="", alias="_")) -> 
         "effect": issue_effect,
         "detail": issue_detail,
     })
-
     signals.append({"label": "Open issues", "value": open_issues, "effect": "context", "detail": "Issue count alone is not treated as evidence of abandonment."})
+
     score = min(100, points)
-    if score >= 60:
-        level = "High signals"
-    elif score >= 30:
-        level = "Some signals"
-    else:
-        level = "Few signals"
+    level = "High signals" if score >= 60 else "Some signals" if score >= 30 else "Few signals"
+    return score, level, signals
+
+
+@app.get("/")
+def home() -> FileResponse:
+    return FileResponse(os.path.join(ROOT, "static", "index.html"))
+
+
+@app.get("/dashboard")
+def dashboard() -> FileResponse:
+    return FileResponse(os.path.join(ROOT, "static", "dashboard-dist", "index.html"))
+
+
+@app.get("/api/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.get("/api/package/{package_name}")
+def package_report(package_name: str, _: str = Query(default="", alias="_")) -> dict[str, Any]:
+    package_name = package_name.strip()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,199}", package_name):
+        raise HTTPException(status_code=400, detail="Enter a valid package name.")
+
+    encoded = urllib.parse.quote(package_name, safe="")
+    pypi = fetch_json(f"https://pypi.org/pypi/{encoded}/json")
+    info = pypi.get("info", {})
+    repo = github_repo_from_pypi(info, package_name)
+    if not repo:
+        raise HTTPException(status_code=422, detail="PyPI has no GitHub repository link for this package yet.")
+
+    api_base = f"https://api.github.com/repos/{repo}"
+    repository = fetch_json(api_base)
+    releases = fetch_json(api_base + "/releases?per_page=1")
+    commits = fetch_json(api_base + "/commits?per_page=100")
+    stale_cutoff = (datetime.now(timezone.utc) - timedelta(days=90)).date().isoformat()
+    stale_query = urllib.parse.urlencode({
+        "q": f"repo:{repo} is:pr is:open updated:<{stale_cutoff}",
+        "per_page": 1,
+    })
+    stale_pull_requests = fetch_json("https://api.github.com/search/issues?" + stale_query).get("total_count", 0)
+    open_pr_query = urllib.parse.urlencode({
+        "q": f"repo:{repo} is:pr is:open",
+        "per_page": 1,
+    })
+    open_pull_requests = fetch_json("https://api.github.com/search/issues?" + open_pr_query).get("total_count", 0)
+    unanswered_query = urllib.parse.urlencode({
+        "q": f"repo:{repo} is:issue is:open comments:0 updated:<{stale_cutoff}",
+        "per_page": 1,
+    })
+    unanswered_stale_issues = fetch_json("https://api.github.com/search/issues?" + unanswered_query).get("total_count", 0)
+    open_issues = max(0, repository.get("open_issues_count", 0) - open_pull_requests)
+    github_archived = bool(repository.get("archived"))
+    pypi_inactive = "Development Status :: 7 - Inactive" in (info.get("classifiers") or [])
+    release_date = releases[0].get("published_at") if releases else None
+    release_age = age_days(release_date)
+    recent_commits = sum(
+        1 for item in commits
+        if item.get("commit", {}).get("author", {}).get("date")
+        and age_days(item["commit"]["author"]["date"]) is not None
+        and age_days(item["commit"]["author"]["date"]) <= 365
+    )
+
+    score, level, signals = calculate_risk_score(
+        github_archived=github_archived,
+        pypi_inactive=pypi_inactive,
+        release_age=release_age,
+        recent_commits=recent_commits,
+        stale_pull_requests=stale_pull_requests,
+        open_pull_requests=open_pull_requests,
+        unanswered_stale_issues=unanswered_stale_issues,
+        open_issues=open_issues,
+    )
     now = datetime.now(timezone.utc).isoformat()
     with database() as connection:
         connection.execute(

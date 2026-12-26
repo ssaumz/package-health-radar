@@ -1,6 +1,6 @@
 # Package Health Radar
 
-GitHub Actions checks Python syntax and builds the TypeScript dashboard on pushes and pull requests to `main`.
+GitHub Actions checks Python syntax, runs the Python test suite, and builds the TypeScript dashboard on pushes and pull requests to `main`.
 
 A small starter app for inspecting maintenance signals in Python packages. It uses public PyPI and GitHub data and shows a transparent heuristic score. This is an early warning indicator, not a validated probability or an ML model.
 
@@ -21,6 +21,10 @@ The original page remains at `/`. A second portfolio dashboard uses React and Ty
 3. For the integrated build, run `npm run build` in `frontend`, then open `http://127.0.0.1:8000/dashboard`.
 
 The dashboard summarizes tracked dependencies and project groupings, filters the portfolio, and opens each package's source-linked evidence. It does not change risk scoring.
+
+## Run the tests
+
+Install development dependencies with `pip install -r requirements-dev.txt`, then run `python -m pytest -q`. The tests cover risk-score thresholds and dependency parsing without calling PyPI, GitHub, or an LLM provider.
 
 ## API keys
 
