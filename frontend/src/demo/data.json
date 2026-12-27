@@ -147,8 +147,8 @@
   "demo-test-runner": [
    {
     "checked_at": "2026-11-20T12:00:00+00:00",
-    "level": "Few signals",
-    "score": 0
+    "level": "Some signals",
+    "score": 33
    },
    {
     "checked_at": "2026-12-20T12:00:00+00:00",
@@ -402,11 +402,11 @@
     },
     {
      "label": "Pull requests unchanged for 90+ days",
-     "url": "https://example.com/sample/demo-auth-helper#days"
+     "url": "https://example.com/sample/demo-auth-helper#stale-pulls"
     },
     {
      "label": "Unanswered issues unchanged for 90+ days",
-     "url": "https://example.com/sample/demo-auth-helper#days"
+     "url": "https://example.com/sample/demo-auth-helper#unanswered-issues"
     },
     {
      "label": "GitHub issues",
@@ -423,36 +423,42 @@
      "detail": "No GitHub archive flag or inactive PyPI classifier was found; this does not prove the project is maintained.",
      "effect": "context",
      "label": "Published maintenance status",
+     "points": 0,
      "value": "No inactive status found"
     },
     {
      "detail": "A release appeared within the last year.",
      "effect": "lowers",
      "label": "Latest release",
+     "points": 0,
      "value": "150 days ago"
     },
     {
      "detail": "Fewer than five commits found in the latest 100 commits within the last year.",
      "effect": "raises",
      "label": "Commits in last year",
+     "points": 20,
      "value": 4
     },
     {
      "detail": "Open pull requests without an update for 90 days can suggest review backlog. The count is shown relative to all open pull requests.",
      "effect": "context",
      "label": "Stale open pull requests",
+     "points": 0,
      "value": "1 (17% of open PRs)"
     },
     {
      "detail": "Open issues with no comments and no update for 90 days can suggest a response backlog. The count is shown relative to all open issues.",
      "effect": "context",
      "label": "Unanswered stale issues",
+     "points": 0,
      "value": "1 (5% of open issues)"
     },
     {
      "detail": "Issue count alone is not treated as evidence of abandonment.",
      "effect": "context",
      "label": "Open issues",
+     "points": 0,
      "value": 20
     }
    ],
@@ -477,11 +483,11 @@
     },
     {
      "label": "Pull requests unchanged for 90+ days",
-     "url": "https://example.com/sample/demo-cli-kit#days"
+     "url": "https://example.com/sample/demo-cli-kit#stale-pulls"
     },
     {
      "label": "Unanswered issues unchanged for 90+ days",
-     "url": "https://example.com/sample/demo-cli-kit#days"
+     "url": "https://example.com/sample/demo-cli-kit#unanswered-issues"
     },
     {
      "label": "GitHub issues",
@@ -498,36 +504,42 @@
      "detail": "No GitHub archive flag or inactive PyPI classifier was found; this does not prove the project is maintained.",
      "effect": "context",
      "label": "Published maintenance status",
+     "points": 0,
      "value": "No inactive status found"
     },
     {
      "detail": "No GitHub release in over a year.",
      "effect": "raises",
      "label": "Latest release",
+     "points": 25,
      "value": "500 days ago"
     },
     {
      "detail": "Fewer than five commits found in the latest 100 commits within the last year.",
      "effect": "raises",
      "label": "Commits in last year",
+     "points": 20,
      "value": 3
     },
     {
      "detail": "Open pull requests without an update for 90 days can suggest review backlog. The count is shown relative to all open pull requests.",
      "effect": "context",
      "label": "Stale open pull requests",
+     "points": 0,
      "value": "2 (17% of open PRs)"
     },
     {
      "detail": "Open issues with no comments and no update for 90 days can suggest a response backlog. The count is shown relative to all open issues.",
      "effect": "context",
      "label": "Unanswered stale issues",
+     "points": 0,
      "value": "4 (9% of open issues)"
     },
     {
      "detail": "Issue count alone is not treated as evidence of abandonment.",
      "effect": "context",
      "label": "Open issues",
+     "points": 0,
      "value": 45
     }
    ],
@@ -552,11 +564,11 @@
     },
     {
      "label": "Pull requests unchanged for 90+ days",
-     "url": "https://example.com/sample/demo-data-frame#days"
+     "url": "https://example.com/sample/demo-data-frame#stale-pulls"
     },
     {
      "label": "Unanswered issues unchanged for 90+ days",
-     "url": "https://example.com/sample/demo-data-frame#days"
+     "url": "https://example.com/sample/demo-data-frame#unanswered-issues"
     },
     {
      "label": "GitHub issues",
@@ -573,36 +585,42 @@
      "detail": "No GitHub archive flag or inactive PyPI classifier was found; this does not prove the project is maintained.",
      "effect": "context",
      "label": "Published maintenance status",
+     "points": 0,
      "value": "No inactive status found"
     },
     {
      "detail": "A release appeared within the last year.",
      "effect": "lowers",
      "label": "Latest release",
+     "points": 0,
      "value": "45 days ago"
     },
     {
      "detail": "Regular commit activity was found.",
      "effect": "lowers",
      "label": "Commits in last year",
+     "points": 0,
      "value": 100
     },
     {
      "detail": "Open pull requests without an update for 90 days can suggest review backlog. The count is shown relative to all open pull requests.",
      "effect": "context",
      "label": "Stale open pull requests",
+     "points": 0,
      "value": "6 (8% of open PRs)"
     },
     {
      "detail": "Open issues with no comments and no update for 90 days can suggest a response backlog. The count is shown relative to all open issues.",
      "effect": "context",
      "label": "Unanswered stale issues",
+     "points": 0,
      "value": "10 (2% of open issues)"
     },
     {
      "detail": "Issue count alone is not treated as evidence of abandonment.",
      "effect": "context",
      "label": "Open issues",
+     "points": 0,
      "value": 400
     }
    ],
@@ -627,11 +645,11 @@
     },
     {
      "label": "Pull requests unchanged for 90+ days",
-     "url": "https://example.com/sample/demo-flask-plugin#days"
+     "url": "https://example.com/sample/demo-flask-plugin#stale-pulls"
     },
     {
      "label": "Unanswered issues unchanged for 90+ days",
-     "url": "https://example.com/sample/demo-flask-plugin#days"
+     "url": "https://example.com/sample/demo-flask-plugin#unanswered-issues"
     },
     {
      "label": "GitHub issues",
@@ -648,36 +666,42 @@
      "detail": "No GitHub archive flag or inactive PyPI classifier was found; this does not prove the project is maintained.",
      "effect": "context",
      "label": "Published maintenance status",
+     "points": 0,
      "value": "No inactive status found"
     },
     {
      "detail": "No GitHub release in over two years.",
      "effect": "raises",
      "label": "Latest release",
+     "points": 40,
      "value": "800 days ago"
     },
     {
      "detail": "Fewer than five commits found in the latest 100 commits within the last year.",
      "effect": "raises",
      "label": "Commits in last year",
+     "points": 20,
      "value": 3
     },
     {
      "detail": "Open pull requests without an update for 90 days can suggest review backlog. The count is shown relative to all open pull requests.",
      "effect": "context",
      "label": "Stale open pull requests",
+     "points": 0,
      "value": "2 (20% of open PRs)"
     },
     {
      "detail": "Open issues with no comments and no update for 90 days can suggest a response backlog. The count is shown relative to all open issues.",
      "effect": "context",
      "label": "Unanswered stale issues",
+     "points": 0,
      "value": "2 (6% of open issues)"
     },
     {
      "detail": "Issue count alone is not treated as evidence of abandonment.",
      "effect": "context",
      "label": "Open issues",
+     "points": 0,
      "value": 33
     }
    ],
@@ -702,11 +726,11 @@
     },
     {
      "label": "Pull requests unchanged for 90+ days",
-     "url": "https://example.com/sample/demo-http-client#days"
+     "url": "https://example.com/sample/demo-http-client#stale-pulls"
     },
     {
      "label": "Unanswered issues unchanged for 90+ days",
-     "url": "https://example.com/sample/demo-http-client#days"
+     "url": "https://example.com/sample/demo-http-client#unanswered-issues"
     },
     {
      "label": "GitHub issues",
@@ -723,36 +747,42 @@
      "detail": "No GitHub archive flag or inactive PyPI classifier was found; this does not prove the project is maintained.",
      "effect": "context",
      "label": "Published maintenance status",
+     "points": 0,
      "value": "No inactive status found"
     },
     {
      "detail": "A release appeared within the last year.",
      "effect": "lowers",
      "label": "Latest release",
+     "points": 0,
      "value": "14 days ago"
     },
     {
      "detail": "Regular commit activity was found.",
      "effect": "lowers",
      "label": "Commits in last year",
+     "points": 0,
      "value": 100
     },
     {
      "detail": "Open pull requests without an update for 90 days can suggest review backlog. The count is shown relative to all open pull requests.",
      "effect": "context",
      "label": "Stale open pull requests",
+     "points": 0,
      "value": "2 (8% of open PRs)"
     },
     {
      "detail": "Open issues with no comments and no update for 90 days can suggest a response backlog. The count is shown relative to all open issues.",
      "effect": "context",
      "label": "Unanswered stale issues",
+     "points": 0,
      "value": "3 (3% of open issues)"
     },
     {
      "detail": "Issue count alone is not treated as evidence of abandonment.",
      "effect": "context",
      "label": "Open issues",
+     "points": 0,
      "value": 90
     }
    ],
@@ -777,11 +807,11 @@
     },
     {
      "label": "Pull requests unchanged for 90+ days",
-     "url": "https://example.com/sample/demo-image-utils#days"
+     "url": "https://example.com/sample/demo-image-utils#stale-pulls"
     },
     {
      "label": "Unanswered issues unchanged for 90+ days",
-     "url": "https://example.com/sample/demo-image-utils#days"
+     "url": "https://example.com/sample/demo-image-utils#unanswered-issues"
     },
     {
      "label": "GitHub issues",
@@ -798,36 +828,42 @@
      "detail": "No GitHub archive flag or inactive PyPI classifier was found; this does not prove the project is maintained.",
      "effect": "context",
      "label": "Published maintenance status",
+     "points": 0,
      "value": "No inactive status found"
     },
     {
      "detail": "No GitHub release in over a year.",
      "effect": "raises",
      "label": "Latest release",
+     "points": 25,
      "value": "420 days ago"
     },
     {
      "detail": "Regular commit activity was found.",
      "effect": "lowers",
      "label": "Commits in last year",
+     "points": 0,
      "value": 34
     },
     {
      "detail": "At least 25% of open pull requests have not been updated in 90 days. This can indicate a review backlog, but it is a weak clue by itself.",
      "effect": "raises",
      "label": "Stale open pull requests",
+     "points": 12,
      "value": "8 (40% of open PRs)"
     },
     {
      "detail": "Open issues with no comments and no update for 90 days can suggest a response backlog. The count is shown relative to all open issues.",
      "effect": "context",
      "label": "Unanswered stale issues",
+     "points": 0,
      "value": "4 (7% of open issues)"
     },
     {
      "detail": "Issue count alone is not treated as evidence of abandonment.",
      "effect": "context",
      "label": "Open issues",
+     "points": 0,
      "value": 55
     }
    ],
@@ -852,11 +888,11 @@
     },
     {
      "label": "Pull requests unchanged for 90+ days",
-     "url": "https://example.com/sample/demo-legacy-sdk#days"
+     "url": "https://example.com/sample/demo-legacy-sdk#stale-pulls"
     },
     {
      "label": "Unanswered issues unchanged for 90+ days",
-     "url": "https://example.com/sample/demo-legacy-sdk#days"
+     "url": "https://example.com/sample/demo-legacy-sdk#unanswered-issues"
     },
     {
      "label": "GitHub issues",
@@ -873,36 +909,42 @@
      "detail": "The project has an explicit inactive status. Review the linked repository and package page.",
      "effect": "raises",
      "label": "Published maintenance status",
+     "points": 60,
      "value": "GitHub repository is archived"
     },
     {
      "detail": "No GitHub release in over two years.",
      "effect": "raises",
      "label": "Latest release",
+     "points": 40,
      "value": "940 days ago"
     },
     {
      "detail": "No commits found in the latest 100 commits within the last year.",
      "effect": "raises",
      "label": "Commits in last year",
+     "points": 35,
      "value": 0
     },
     {
      "detail": "At least 25% of open pull requests have not been updated in 90 days. This can indicate a review backlog, but it is a weak clue by itself.",
      "effect": "raises",
      "label": "Stale open pull requests",
+     "points": 12,
      "value": "14 (88% of open PRs)"
     },
     {
      "detail": "At least 20% of open issues have no comments and no update in 90 days. This may indicate a response backlog, but issue priority and context matter.",
      "effect": "raises",
      "label": "Unanswered stale issues",
+     "points": 8,
      "value": "30 (43% of open issues)"
     },
     {
      "detail": "Issue count alone is not treated as evidence of abandonment.",
      "effect": "context",
      "label": "Open issues",
+     "points": 0,
      "value": 70
     }
    ],
@@ -927,11 +969,11 @@
     },
     {
      "label": "Pull requests unchanged for 90+ days",
-     "url": "https://example.com/sample/demo-old-orm#days"
+     "url": "https://example.com/sample/demo-old-orm#stale-pulls"
     },
     {
      "label": "Unanswered issues unchanged for 90+ days",
-     "url": "https://example.com/sample/demo-old-orm#days"
+     "url": "https://example.com/sample/demo-old-orm#unanswered-issues"
     },
     {
      "label": "GitHub issues",
@@ -948,36 +990,42 @@
      "detail": "No GitHub archive flag or inactive PyPI classifier was found; this does not prove the project is maintained.",
      "effect": "context",
      "label": "Published maintenance status",
+     "points": 0,
      "value": "No inactive status found"
     },
     {
      "detail": "No GitHub release in over two years.",
      "effect": "raises",
      "label": "Latest release",
+     "points": 40,
      "value": "900 days ago"
     },
     {
      "detail": "No commits found in the latest 100 commits within the last year.",
      "effect": "raises",
      "label": "Commits in last year",
+     "points": 35,
      "value": 0
     },
     {
      "detail": "At least 25% of open pull requests have not been updated in 90 days. This can indicate a review backlog, but it is a weak clue by itself.",
      "effect": "raises",
      "label": "Stale open pull requests",
+     "points": 12,
      "value": "12 (60% of open PRs)"
     },
     {
      "detail": "Open issues with no comments and no update for 90 days can suggest a response backlog. The count is shown relative to all open issues.",
      "effect": "context",
      "label": "Unanswered stale issues",
+     "points": 0,
      "value": "12 (14% of open issues)"
     },
     {
      "detail": "Issue count alone is not treated as evidence of abandonment.",
      "effect": "context",
      "label": "Open issues",
+     "points": 0,
      "value": 88
     }
    ],
@@ -1002,11 +1050,11 @@
     },
     {
      "label": "Pull requests unchanged for 90+ days",
-     "url": "https://example.com/sample/demo-test-runner#days"
+     "url": "https://example.com/sample/demo-test-runner#stale-pulls"
     },
     {
      "label": "Unanswered issues unchanged for 90+ days",
-     "url": "https://example.com/sample/demo-test-runner#days"
+     "url": "https://example.com/sample/demo-test-runner#unanswered-issues"
     },
     {
      "label": "GitHub issues",
@@ -1023,36 +1071,42 @@
      "detail": "No GitHub archive flag or inactive PyPI classifier was found; this does not prove the project is maintained.",
      "effect": "context",
      "label": "Published maintenance status",
+     "points": 0,
      "value": "No inactive status found"
     },
     {
      "detail": "A release appeared within the last year.",
      "effect": "lowers",
      "label": "Latest release",
-     "value": "60 days ago"
+     "points": 0,
+     "value": "20 days ago"
     },
     {
      "detail": "Commit activity is present but relatively low.",
      "effect": "raises",
      "label": "Commits in last year",
-     "value": 15
+     "points": 8,
+     "value": 19
     },
     {
      "detail": "Open pull requests without an update for 90 days can suggest review backlog. The count is shown relative to all open pull requests.",
      "effect": "context",
      "label": "Stale open pull requests",
+     "points": 0,
      "value": "2 (10% of open PRs)"
     },
     {
      "detail": "Open issues with no comments and no update for 90 days can suggest a response backlog. The count is shown relative to all open issues.",
      "effect": "context",
      "label": "Unanswered stale issues",
+     "points": 0,
      "value": "3 (4% of open issues)"
     },
     {
      "detail": "Issue count alone is not treated as evidence of abandonment.",
      "effect": "context",
      "label": "Open issues",
+     "points": 0,
      "value": 70
     }
    ],
@@ -1077,11 +1131,11 @@
     },
     {
      "label": "Pull requests unchanged for 90+ days",
-     "url": "https://example.com/sample/demo-web-framework#days"
+     "url": "https://example.com/sample/demo-web-framework#stale-pulls"
     },
     {
      "label": "Unanswered issues unchanged for 90+ days",
-     "url": "https://example.com/sample/demo-web-framework#days"
+     "url": "https://example.com/sample/demo-web-framework#unanswered-issues"
     },
     {
      "label": "GitHub issues",
@@ -1098,36 +1152,42 @@
      "detail": "No GitHub archive flag or inactive PyPI classifier was found; this does not prove the project is maintained.",
      "effect": "context",
      "label": "Published maintenance status",
+     "points": 0,
      "value": "No inactive status found"
     },
     {
      "detail": "A release appeared within the last year.",
      "effect": "lowers",
      "label": "Latest release",
+     "points": 0,
      "value": "20 days ago"
     },
     {
      "detail": "Regular commit activity was found.",
      "effect": "lowers",
      "label": "Commits in last year",
+     "points": 0,
      "value": 100
     },
     {
      "detail": "At least 25% of open pull requests have not been updated in 90 days. This can indicate a review backlog, but it is a weak clue by itself.",
      "effect": "raises",
      "label": "Stale open pull requests",
+     "points": 12,
      "value": "18 (30% of open PRs)"
     },
     {
      "detail": "Open issues with no comments and no update for 90 days can suggest a response backlog. The count is shown relative to all open issues.",
      "effect": "context",
      "label": "Unanswered stale issues",
+     "points": 0,
      "value": "8 (5% of open issues)"
     },
     {
      "detail": "Issue count alone is not treated as evidence of abandonment.",
      "effect": "context",
      "label": "Open issues",
+     "points": 0,
      "value": 150
     }
    ],
@@ -1152,11 +1212,11 @@
     },
     {
      "label": "Pull requests unchanged for 90+ days",
-     "url": "https://example.com/sample/demo-yaml-tools#days"
+     "url": "https://example.com/sample/demo-yaml-tools#stale-pulls"
     },
     {
      "label": "Unanswered issues unchanged for 90+ days",
-     "url": "https://example.com/sample/demo-yaml-tools#days"
+     "url": "https://example.com/sample/demo-yaml-tools#unanswered-issues"
     },
     {
      "label": "GitHub issues",
@@ -1173,36 +1233,42 @@
      "detail": "No GitHub archive flag or inactive PyPI classifier was found; this does not prove the project is maintained.",
      "effect": "context",
      "label": "Published maintenance status",
+     "points": 0,
      "value": "No inactive status found"
     },
     {
      "detail": "No GitHub release in over a year.",
      "effect": "raises",
      "label": "Latest release",
+     "points": 25,
      "value": "400 days ago"
     },
     {
      "detail": "Commit activity is present but relatively low.",
      "effect": "raises",
      "label": "Commits in last year",
+     "points": 8,
      "value": 12
     },
     {
      "detail": "Open pull requests without an update for 90 days can suggest review backlog. The count is shown relative to all open pull requests.",
      "effect": "context",
      "label": "Stale open pull requests",
+     "points": 0,
      "value": "1 (12% of open PRs)"
     },
     {
      "detail": "Open issues with no comments and no update for 90 days can suggest a response backlog. The count is shown relative to all open issues.",
      "effect": "context",
      "label": "Unanswered stale issues",
+     "points": 0,
      "value": "1 (4% of open issues)"
     },
     {
      "detail": "Issue count alone is not treated as evidence of abandonment.",
      "effect": "context",
      "label": "Open issues",
+     "points": 0,
      "value": 26
     }
    ],
@@ -1226,6 +1292,997 @@
    "cohort_size": 250,
    "monthly_rows": 0,
    "packages": 0
+  }
+ },
+ "sources": {
+  "demo-auth-helper": {
+   "commits": {
+    "items": [
+     {
+      "date": "2026-12-08T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Fix a typo in the changelog"
+     },
+     {
+      "date": "2026-09-17T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Update the CI image"
+     },
+     {
+      "date": "2026-06-27T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Handle empty responses"
+     }
+    ],
+    "summary": "4 commits in the last year.",
+    "title": "Commits"
+   },
+   "issues": {
+    "items": [],
+    "summary": "20 open issues.",
+    "title": "Open issues"
+   },
+   "releases": {
+    "items": [
+     {
+      "date": "2026-07-23T12:00:00+00:00",
+      "note": "Released",
+      "title": "1.0.0"
+     },
+     {
+      "date": "2026-03-15T12:00:00+00:00",
+      "note": "Released",
+      "title": "0.9.0"
+     },
+     {
+      "date": "2025-11-05T12:00:00+00:00",
+      "note": "Released",
+      "title": "0.8.0"
+     }
+    ],
+    "summary": "The latest release was 150 days before this check.",
+    "title": "Releases"
+   },
+   "repository": {
+    "items": [],
+    "summary": "Authentication helpers. Not archived.",
+    "title": "demo-auth-helper"
+   },
+   "stale-pulls": {
+    "items": [
+     {
+      "date": "2026-09-16T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Support Python 3.14"
+     }
+    ],
+    "summary": "1 of 6 open pull requests.",
+    "title": "Pull requests unchanged for 90+ days"
+   },
+   "unanswered-issues": {
+    "items": [
+     {
+      "date": "2026-09-16T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Install fails on Windows"
+     }
+    ],
+    "summary": "1 of 20 open issues, with no comments.",
+    "title": "Unanswered issues unchanged for 90+ days"
+   }
+  },
+  "demo-cli-kit": {
+   "commits": {
+    "items": [
+     {
+      "date": "2026-12-08T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Fix a typo in the changelog"
+     },
+     {
+      "date": "2026-08-20T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Update the CI image"
+     },
+     {
+      "date": "2026-05-02T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Handle empty responses"
+     }
+    ],
+    "summary": "3 commits in the last year.",
+    "title": "Commits"
+   },
+   "issue-12": {
+    "items": [],
+    "summary": "Issue #12",
+    "thread": {
+     "quote": "Is this project still maintained?",
+     "role": "NONE",
+     "text": "Is this project still maintained? The last release was a while ago."
+    },
+    "title": "Release plans for next year?"
+   },
+   "issues": {
+    "items": [],
+    "summary": "45 open issues.",
+    "title": "Open issues"
+   },
+   "releases": {
+    "items": [
+     {
+      "date": "2025-08-07T12:00:00+00:00",
+      "note": "Released",
+      "title": "1.0.0"
+     },
+     {
+      "date": "2025-03-30T12:00:00+00:00",
+      "note": "Released",
+      "title": "0.9.0"
+     },
+     {
+      "date": "2024-11-20T12:00:00+00:00",
+      "note": "Released",
+      "title": "0.8.0"
+     }
+    ],
+    "summary": "The latest release was 500 days before this check.",
+    "title": "Releases"
+   },
+   "repository": {
+    "items": [],
+    "summary": "A command-line toolkit. Not archived.",
+    "title": "demo-cli-kit"
+   },
+   "stale-pulls": {
+    "items": [
+     {
+      "date": "2026-09-16T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Support Python 3.14"
+     },
+     {
+      "date": "2026-07-18T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Fix a race in the retry logic"
+     }
+    ],
+    "summary": "2 of 12 open pull requests.",
+    "title": "Pull requests unchanged for 90+ days"
+   },
+   "unanswered-issues": {
+    "items": [
+     {
+      "date": "2026-09-16T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Install fails on Windows"
+     },
+     {
+      "date": "2026-07-18T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Docs example raises TypeError"
+     },
+     {
+      "date": "2026-05-19T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "How do I configure a proxy?"
+     }
+    ],
+    "summary": "4 of 45 open issues, with no comments.",
+    "title": "Unanswered issues unchanged for 90+ days"
+   }
+  },
+  "demo-data-frame": {
+   "commits": {
+    "items": [
+     {
+      "date": "2026-12-08T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Fix a typo in the changelog"
+     },
+     {
+      "date": "2026-12-05T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Update the CI image"
+     },
+     {
+      "date": "2026-12-02T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Handle empty responses"
+     }
+    ],
+    "summary": "At least 100 commits in the last year.",
+    "title": "Commits"
+   },
+   "issues": {
+    "items": [],
+    "summary": "400 open issues.",
+    "title": "Open issues"
+   },
+   "releases": {
+    "items": [
+     {
+      "date": "2026-11-05T12:00:00+00:00",
+      "note": "Released",
+      "title": "1.0.0"
+     },
+     {
+      "date": "2026-06-28T12:00:00+00:00",
+      "note": "Released",
+      "title": "0.9.0"
+     },
+     {
+      "date": "2026-02-18T12:00:00+00:00",
+      "note": "Released",
+      "title": "0.8.0"
+     }
+    ],
+    "summary": "The latest release was 45 days before this check.",
+    "title": "Releases"
+   },
+   "repository": {
+    "items": [],
+    "summary": "A data analysis library. Not archived.",
+    "title": "demo-data-frame"
+   },
+   "stale-pulls": {
+    "items": [
+     {
+      "date": "2026-09-16T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Support Python 3.14"
+     },
+     {
+      "date": "2026-07-18T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Fix a race in the retry logic"
+     },
+     {
+      "date": "2026-05-19T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Add type hints to the public API"
+     }
+    ],
+    "summary": "6 of 80 open pull requests.",
+    "title": "Pull requests unchanged for 90+ days"
+   },
+   "unanswered-issues": {
+    "items": [
+     {
+      "date": "2026-09-16T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Install fails on Windows"
+     },
+     {
+      "date": "2026-07-18T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Docs example raises TypeError"
+     },
+     {
+      "date": "2026-05-19T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "How do I configure a proxy?"
+     }
+    ],
+    "summary": "10 of 400 open issues, with no comments.",
+    "title": "Unanswered issues unchanged for 90+ days"
+   }
+  },
+  "demo-flask-plugin": {
+   "commits": {
+    "items": [
+     {
+      "date": "2026-12-08T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Fix a typo in the changelog"
+     },
+     {
+      "date": "2026-08-20T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Update the CI image"
+     },
+     {
+      "date": "2026-05-02T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Handle empty responses"
+     }
+    ],
+    "summary": "3 commits in the last year.",
+    "title": "Commits"
+   },
+   "issues": {
+    "items": [],
+    "summary": "33 open issues.",
+    "title": "Open issues"
+   },
+   "releases": {
+    "items": [
+     {
+      "date": "2024-10-11T12:00:00+00:00",
+      "note": "Released",
+      "title": "1.0.0"
+     },
+     {
+      "date": "2024-06-03T12:00:00+00:00",
+      "note": "Released",
+      "title": "0.9.0"
+     },
+     {
+      "date": "2024-01-25T12:00:00+00:00",
+      "note": "Released",
+      "title": "0.8.0"
+     }
+    ],
+    "summary": "The latest release was 800 days before this check.",
+    "title": "Releases"
+   },
+   "repository": {
+    "items": [],
+    "summary": "A web framework extension. Not archived.",
+    "title": "demo-flask-plugin"
+   },
+   "stale-pulls": {
+    "items": [
+     {
+      "date": "2026-09-16T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Support Python 3.14"
+     },
+     {
+      "date": "2026-07-18T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Fix a race in the retry logic"
+     }
+    ],
+    "summary": "2 of 10 open pull requests.",
+    "title": "Pull requests unchanged for 90+ days"
+   },
+   "unanswered-issues": {
+    "items": [
+     {
+      "date": "2026-09-16T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Install fails on Windows"
+     },
+     {
+      "date": "2026-07-18T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Docs example raises TypeError"
+     }
+    ],
+    "summary": "2 of 33 open issues, with no comments.",
+    "title": "Unanswered issues unchanged for 90+ days"
+   }
+  },
+  "demo-http-client": {
+   "commits": {
+    "items": [
+     {
+      "date": "2026-12-08T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Fix a typo in the changelog"
+     },
+     {
+      "date": "2026-12-05T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Update the CI image"
+     },
+     {
+      "date": "2026-12-02T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Handle empty responses"
+     }
+    ],
+    "summary": "At least 100 commits in the last year.",
+    "title": "Commits"
+   },
+   "issue-88": {
+    "items": [],
+    "summary": "Issue #88",
+    "thread": {
+     "quote": null,
+     "role": "MEMBER",
+     "text": "Thanks for the report. A fix is merged and will ship in the next release."
+    },
+    "title": "Timeout handling on slow networks"
+   },
+   "issues": {
+    "items": [],
+    "summary": "90 open issues.",
+    "title": "Open issues"
+   },
+   "releases": {
+    "items": [
+     {
+      "date": "2026-12-06T12:00:00+00:00",
+      "note": "Released",
+      "title": "1.0.0"
+     },
+     {
+      "date": "2026-07-29T12:00:00+00:00",
+      "note": "Released",
+      "title": "0.9.0"
+     },
+     {
+      "date": "2026-03-21T12:00:00+00:00",
+      "note": "Released",
+      "title": "0.8.0"
+     }
+    ],
+    "summary": "The latest release was 14 days before this check.",
+    "title": "Releases"
+   },
+   "repository": {
+    "items": [],
+    "summary": "An HTTP client. Not archived.",
+    "title": "demo-http-client"
+   },
+   "stale-pulls": {
+    "items": [
+     {
+      "date": "2026-09-16T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Support Python 3.14"
+     },
+     {
+      "date": "2026-07-18T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Fix a race in the retry logic"
+     }
+    ],
+    "summary": "2 of 25 open pull requests.",
+    "title": "Pull requests unchanged for 90+ days"
+   },
+   "unanswered-issues": {
+    "items": [
+     {
+      "date": "2026-09-16T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Install fails on Windows"
+     },
+     {
+      "date": "2026-07-18T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Docs example raises TypeError"
+     },
+     {
+      "date": "2026-05-19T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "How do I configure a proxy?"
+     }
+    ],
+    "summary": "3 of 90 open issues, with no comments.",
+    "title": "Unanswered issues unchanged for 90+ days"
+   }
+  },
+  "demo-image-utils": {
+   "commits": {
+    "items": [
+     {
+      "date": "2026-12-08T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Fix a typo in the changelog"
+     },
+     {
+      "date": "2026-11-29T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Update the CI image"
+     },
+     {
+      "date": "2026-11-20T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Handle empty responses"
+     }
+    ],
+    "summary": "34 commits in the last year.",
+    "title": "Commits"
+   },
+   "issues": {
+    "items": [],
+    "summary": "55 open issues.",
+    "title": "Open issues"
+   },
+   "releases": {
+    "items": [
+     {
+      "date": "2025-10-26T12:00:00+00:00",
+      "note": "Released",
+      "title": "1.0.0"
+     },
+     {
+      "date": "2025-06-18T12:00:00+00:00",
+      "note": "Released",
+      "title": "0.9.0"
+     },
+     {
+      "date": "2025-02-08T12:00:00+00:00",
+      "note": "Released",
+      "title": "0.8.0"
+     }
+    ],
+    "summary": "The latest release was 420 days before this check.",
+    "title": "Releases"
+   },
+   "repository": {
+    "items": [],
+    "summary": "Image helpers. Not archived.",
+    "title": "demo-image-utils"
+   },
+   "stale-pulls": {
+    "items": [
+     {
+      "date": "2026-09-16T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Support Python 3.14"
+     },
+     {
+      "date": "2026-07-18T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Fix a race in the retry logic"
+     },
+     {
+      "date": "2026-05-19T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Add type hints to the public API"
+     }
+    ],
+    "summary": "8 of 20 open pull requests.",
+    "title": "Pull requests unchanged for 90+ days"
+   },
+   "unanswered-issues": {
+    "items": [
+     {
+      "date": "2026-09-16T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Install fails on Windows"
+     },
+     {
+      "date": "2026-07-18T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Docs example raises TypeError"
+     },
+     {
+      "date": "2026-05-19T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "How do I configure a proxy?"
+     }
+    ],
+    "summary": "4 of 55 open issues, with no comments.",
+    "title": "Unanswered issues unchanged for 90+ days"
+   }
+  },
+  "demo-legacy-sdk": {
+   "commits": {
+    "items": [],
+    "summary": "No commits in the last year.",
+    "title": "Commits"
+   },
+   "issue-41": {
+    "items": [],
+    "summary": "Issue #41",
+    "thread": {
+     "quote": "This project is no longer maintained.",
+     "role": "OWNER",
+     "text": "This project is no longer maintained. Please move to the replacement client."
+    },
+    "title": "Is this SDK still supported?"
+   },
+   "issues": {
+    "items": [],
+    "summary": "70 open issues.",
+    "title": "Open issues"
+   },
+   "releases": {
+    "items": [
+     {
+      "date": "2024-05-24T12:00:00+00:00",
+      "note": "Released",
+      "title": "1.0.0"
+     },
+     {
+      "date": "2024-01-15T12:00:00+00:00",
+      "note": "Released",
+      "title": "0.9.0"
+     },
+     {
+      "date": "2023-09-07T12:00:00+00:00",
+      "note": "Released",
+      "title": "0.8.0"
+     }
+    ],
+    "summary": "The latest release was 940 days before this check.",
+    "title": "Releases"
+   },
+   "repository": {
+    "items": [],
+    "summary": "A retired vendor SDK. The owner has archived this repository. It is read-only.",
+    "title": "demo-legacy-sdk"
+   },
+   "stale-pulls": {
+    "items": [
+     {
+      "date": "2026-09-16T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Support Python 3.14"
+     },
+     {
+      "date": "2026-07-18T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Fix a race in the retry logic"
+     },
+     {
+      "date": "2026-05-19T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Add type hints to the public API"
+     }
+    ],
+    "summary": "14 of 16 open pull requests.",
+    "title": "Pull requests unchanged for 90+ days"
+   },
+   "unanswered-issues": {
+    "items": [
+     {
+      "date": "2026-09-16T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Install fails on Windows"
+     },
+     {
+      "date": "2026-07-18T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Docs example raises TypeError"
+     },
+     {
+      "date": "2026-05-19T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "How do I configure a proxy?"
+     }
+    ],
+    "summary": "30 of 70 open issues, with no comments.",
+    "title": "Unanswered issues unchanged for 90+ days"
+   }
+  },
+  "demo-old-orm": {
+   "commits": {
+    "items": [],
+    "summary": "No commits in the last year.",
+    "title": "Commits"
+   },
+   "issues": {
+    "items": [],
+    "summary": "88 open issues.",
+    "title": "Open issues"
+   },
+   "releases": {
+    "items": [
+     {
+      "date": "2024-07-03T12:00:00+00:00",
+      "note": "Released",
+      "title": "1.0.0"
+     },
+     {
+      "date": "2024-02-24T12:00:00+00:00",
+      "note": "Released",
+      "title": "0.9.0"
+     },
+     {
+      "date": "2023-10-17T12:00:00+00:00",
+      "note": "Released",
+      "title": "0.8.0"
+     }
+    ],
+    "summary": "The latest release was 900 days before this check.",
+    "title": "Releases"
+   },
+   "repository": {
+    "items": [],
+    "summary": "An ageing object-relational mapper. Not archived.",
+    "title": "demo-old-orm"
+   },
+   "stale-pulls": {
+    "items": [
+     {
+      "date": "2026-09-16T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Support Python 3.14"
+     },
+     {
+      "date": "2026-07-18T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Fix a race in the retry logic"
+     },
+     {
+      "date": "2026-05-19T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Add type hints to the public API"
+     }
+    ],
+    "summary": "12 of 20 open pull requests.",
+    "title": "Pull requests unchanged for 90+ days"
+   },
+   "unanswered-issues": {
+    "items": [
+     {
+      "date": "2026-09-16T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Install fails on Windows"
+     },
+     {
+      "date": "2026-07-18T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Docs example raises TypeError"
+     },
+     {
+      "date": "2026-05-19T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "How do I configure a proxy?"
+     }
+    ],
+    "summary": "12 of 88 open issues, with no comments.",
+    "title": "Unanswered issues unchanged for 90+ days"
+   }
+  },
+  "demo-test-runner": {
+   "commits": {
+    "items": [
+     {
+      "date": "2026-12-08T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Fix a typo in the changelog"
+     },
+     {
+      "date": "2026-11-21T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Update the CI image"
+     },
+     {
+      "date": "2026-11-04T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Handle empty responses"
+     }
+    ],
+    "summary": "19 commits in the last year.",
+    "title": "Commits"
+   },
+   "issues": {
+    "items": [],
+    "summary": "70 open issues.",
+    "title": "Open issues"
+   },
+   "releases": {
+    "items": [
+     {
+      "date": "2026-11-30T12:00:00+00:00",
+      "note": "Released",
+      "title": "1.0.0"
+     },
+     {
+      "date": "2026-07-23T12:00:00+00:00",
+      "note": "Released",
+      "title": "0.9.0"
+     },
+     {
+      "date": "2026-03-15T12:00:00+00:00",
+      "note": "Released",
+      "title": "0.8.0"
+     }
+    ],
+    "summary": "The latest release was 20 days before this check.",
+    "title": "Releases"
+   },
+   "repository": {
+    "items": [],
+    "summary": "A test runner. Not archived.",
+    "title": "demo-test-runner"
+   },
+   "stale-pulls": {
+    "items": [
+     {
+      "date": "2026-09-16T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Support Python 3.14"
+     },
+     {
+      "date": "2026-07-18T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Fix a race in the retry logic"
+     }
+    ],
+    "summary": "2 of 20 open pull requests.",
+    "title": "Pull requests unchanged for 90+ days"
+   },
+   "unanswered-issues": {
+    "items": [
+     {
+      "date": "2026-09-16T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Install fails on Windows"
+     },
+     {
+      "date": "2026-07-18T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Docs example raises TypeError"
+     },
+     {
+      "date": "2026-05-19T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "How do I configure a proxy?"
+     }
+    ],
+    "summary": "3 of 70 open issues, with no comments.",
+    "title": "Unanswered issues unchanged for 90+ days"
+   }
+  },
+  "demo-web-framework": {
+   "commits": {
+    "items": [
+     {
+      "date": "2026-12-08T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Fix a typo in the changelog"
+     },
+     {
+      "date": "2026-12-05T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Update the CI image"
+     },
+     {
+      "date": "2026-12-02T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Handle empty responses"
+     }
+    ],
+    "summary": "At least 100 commits in the last year.",
+    "title": "Commits"
+   },
+   "issues": {
+    "items": [],
+    "summary": "150 open issues.",
+    "title": "Open issues"
+   },
+   "releases": {
+    "items": [
+     {
+      "date": "2026-11-30T12:00:00+00:00",
+      "note": "Released",
+      "title": "1.0.0"
+     },
+     {
+      "date": "2026-07-23T12:00:00+00:00",
+      "note": "Released",
+      "title": "0.9.0"
+     },
+     {
+      "date": "2026-03-15T12:00:00+00:00",
+      "note": "Released",
+      "title": "0.8.0"
+     }
+    ],
+    "summary": "The latest release was 20 days before this check.",
+    "title": "Releases"
+   },
+   "repository": {
+    "items": [],
+    "summary": "A popular web framework. Not archived.",
+    "title": "demo-web-framework"
+   },
+   "stale-pulls": {
+    "items": [
+     {
+      "date": "2026-09-16T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Support Python 3.14"
+     },
+     {
+      "date": "2026-07-18T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Fix a race in the retry logic"
+     },
+     {
+      "date": "2026-05-19T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Add type hints to the public API"
+     }
+    ],
+    "summary": "18 of 60 open pull requests.",
+    "title": "Pull requests unchanged for 90+ days"
+   },
+   "unanswered-issues": {
+    "items": [
+     {
+      "date": "2026-09-16T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Install fails on Windows"
+     },
+     {
+      "date": "2026-07-18T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Docs example raises TypeError"
+     },
+     {
+      "date": "2026-05-19T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "How do I configure a proxy?"
+     }
+    ],
+    "summary": "8 of 150 open issues, with no comments.",
+    "title": "Unanswered issues unchanged for 90+ days"
+   }
+  },
+  "demo-yaml-tools": {
+   "commits": {
+    "items": [
+     {
+      "date": "2026-12-08T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Fix a typo in the changelog"
+     },
+     {
+      "date": "2026-11-11T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Update the CI image"
+     },
+     {
+      "date": "2026-10-15T12:00:00+00:00",
+      "note": "Committed",
+      "title": "Handle empty responses"
+     }
+    ],
+    "summary": "12 commits in the last year.",
+    "title": "Commits"
+   },
+   "issues": {
+    "items": [],
+    "summary": "26 open issues.",
+    "title": "Open issues"
+   },
+   "releases": {
+    "items": [
+     {
+      "date": "2025-11-15T12:00:00+00:00",
+      "note": "Released",
+      "title": "1.0.0"
+     },
+     {
+      "date": "2025-07-08T12:00:00+00:00",
+      "note": "Released",
+      "title": "0.9.0"
+     },
+     {
+      "date": "2025-02-28T12:00:00+00:00",
+      "note": "Released",
+      "title": "0.8.0"
+     }
+    ],
+    "summary": "The latest release was 400 days before this check.",
+    "title": "Releases"
+   },
+   "repository": {
+    "items": [],
+    "summary": "YAML parsing tools. Not archived.",
+    "title": "demo-yaml-tools"
+   },
+   "stale-pulls": {
+    "items": [
+     {
+      "date": "2026-09-16T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Support Python 3.14"
+     }
+    ],
+    "summary": "1 of 8 open pull requests.",
+    "title": "Pull requests unchanged for 90+ days"
+   },
+   "unanswered-issues": {
+    "items": [
+     {
+      "date": "2026-09-16T12:00:00+00:00",
+      "note": "Last updated",
+      "title": "Install fails on Windows"
+     }
+    ],
+    "summary": "1 of 26 open issues, with no comments.",
+    "title": "Unanswered issues unchanged for 90+ days"
+   }
   }
  },
  "status": {
@@ -1347,10 +2404,10 @@
    "checked_at": "2026-12-20T12:00:00+00:00",
    "level": "Few signals",
    "package_name": "demo-test-runner",
-   "previous_score": 0,
+   "previous_score": 33,
    "repository": "sample/demo-test-runner",
    "score": 8,
-   "score_delta": 8
+   "score_delta": -25
   },
   {
    "added_at": "2026-06-03T12:00:00+00:00",
@@ -1404,10 +2461,10 @@
    "checked_at": "2026-12-20T12:00:00+00:00",
    "level": "Few signals",
    "package_name": "demo-test-runner",
-   "previous_score": 0,
+   "previous_score": 33,
    "repository": "sample/demo-test-runner",
    "score": 8,
-   "score_delta": 8
+   "score_delta": -25
   }
  ]
 }

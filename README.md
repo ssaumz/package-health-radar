@@ -17,9 +17,11 @@ It answers one question for Python developers: *which of my dependencies might n
 | Network calls | None | Only to your backend |
 | What you can do | Explore the dashboard, reports, history charts, projects and sample investigations | Check packages and run AI investigations within daily limits; the owner manages the watchlist |
 
-Every demo screen carries a **DEMO · SAMPLE DATA** banner. Sample scores are calculated by the real scoring rules from invented inputs, and the sample investigations pass through the real quote validation, but **none of it describes a real project**. Links in sample data point to `example.com`. Live mode never falls back to sample data: if the server cannot be reached it says so and offers the demo.
+The site opens on a landing page that shows the dashboard and a small working example of how a score adds up. **Explore the demo** enters the app and, on a first visit, starts a six-step guided tour of the search, a report, an AI investigation and the projects; **Take the tour** in the top-right menu replays it. The demo works without a backend.
 
-Demo mode is chosen with `?mode=demo`, live with `?mode=live`. To regenerate the samples run `python scripts/build_demo_data.py`.
+Every demo screen carries a **Demo · Sample data** label. Sample scores are calculated by the real scoring rules from invented inputs, and the sample investigations pass through the real quote validation, but **none of it describes a real project**. Evidence links in the demo open invented **sample source** pages inside the app, never the web. Live mode never falls back to sample data: if the server cannot be reached it says so and offers the demo.
+
+Demo mode is chosen with `?mode=demo#/app`, live with `?mode=live#/app`. App screens have their own addresses: `#/app`, `#/app/projects` and `#/app/research`. Every opened report has one too, such as `#/app/package/<name>` or `#/app/projects/package/<name>/history`, so the browser's Back button closes it. Opening an address reads saved data only and never starts a check. To regenerate the samples run `python scripts/build_demo_data.py`.
 
 ## Architecture
 
@@ -44,11 +46,12 @@ flowchart LR
 
 ## Key Features
 
-- **Portfolio Overview (`/`)** — Quick-check any PyPI package live (with optional auto-track), a risk score distribution with clickable portfolio stats, risk/alert/project filters, sorting, score delta indicators (`+24` / `-8`), inline re-check/remove actions, and sequential batch checks with progress bar and cancel control.
+- **Package Search** — The overview opens with package search. In the demo it finds the sample packages; live, it checks any PyPI package, with popular suggestions, inline progress and errors, and the results of your current visit. The owner can add a package to the watchlist with or without checking it. Without permission to run checks, search opens reports that are already saved.
+- **Overview** — Names the packages that need review, a watchlist grouped by risk, a risk score distribution with clickable portfolio stats, risk/alert/project filters, sorting, score delta indicators (`+24` / `-8`), inline re-check/remove actions, and sequential batch checks with progress bar and cancel control.
 - **Slide-over Package Drawer** — Loads instantly from the latest saved snapshot (`GET /api/package/{name}/latest`) with a **Re-check live** action, Track/Untrack toggle, and three tabs:
-  - **Signals & evidence** — Transparent breakdown of archive/inactive status, release age, commit activity, stale open PRs, and unanswered stale issues, each linked to PyPI and filtered GitHub views.
+  - **Signals & evidence** — How the score adds up (for example `40 + 20 = 60`), with the points each signal added. Reports saved before points were recorded show no sum until re-checked. Covers archive/inactive status, release age, commit activity, stale open PRs, and unanswered stale issues, each linked to PyPI and filtered GitHub views.
   - **History** — Interactive SVG trend chart with hover tooltips, 60-point alert threshold line, and check history table.
-  - **AI investigator** — On-demand runs of the bounded tool-using agent (`POST /api/package/{name}/discussions`) showing recommendation badge, tool trace chips, verbatim-verified quotes with source links, and collapsible history of previous reviews.
+  - **AI investigation** — On-demand runs of the bounded tool-using agent (`POST /api/package/{name}/discussions`) showing recommendation badge, tool trace chips, verbatim-verified quotes with source links, and collapsible history of previous reviews.
 - **Project Groups** — Drag-and-drop import for `requirements.txt` and `pyproject.toml` (PEP 621, Poetry, `dependency-groups`) without installing packages. Shared dependencies keep a single watchlist entry; project cards display health distribution bars, average scores, one-click project checks, and safe group deletion.
 - **Research & Data Hub** — Surfaces the live watchlist training dataset (plus CSV download), historical backfill stats, Top PyPI cohort collection progress, and the real discussion benchmark confusion matrix.
 - **Daily Background Checks & Alerts** — While the backend is running, checks tracked packages once every 24 hours, raising alerts when scores hit `>= 60` or jump by `>= 20` points between checks.
@@ -86,7 +89,7 @@ uvicorn app.main:app --reload
 
 Open:
 - **http://127.0.0.1:8000/** — Integrated React + TypeScript dashboard (also at `/dashboard`)
-- **http://127.0.0.1:8000/classic** — Original single-page view
+- **http://127.0.0.1:8000/classic** — Original single-page view. Its functions are now in the main app, which no longer links to it
 - **http://127.0.0.1:8000/docs** — Interactive OpenAPI docs
 
 For frontend hot-reload during development, keep FastAPI running on port `8000` and run `npm run dev` inside `frontend/` (`http://127.0.0.1:5173`).
@@ -120,7 +123,7 @@ The demo is a static site and works on its own. The live backend is optional and
    ]
    ```
 
-4. In Vercel, set `VITE_API_URL` to `/`, then redeploy. The demo banner gains a **Try live checks** button.
+4. In Vercel, set `VITE_API_URL` to `/`, then redeploy. The demo banner gains a **Check real packages** button.
 
 The rewrite keeps the API on the dashboard's own origin, which the sign-in and quota cookies require. For that reason `VITE_API_URL` must be a path; the build rejects a full URL.
 
@@ -146,8 +149,10 @@ Visitors cannot enter their own keys: handling them would mean receiving and pro
 ```text
 app/                 # FastAPI backend: routes, scoring, GitHub client, scheduler, auth, quotas, AI agent
 frontend/            # React 18 + TypeScript + Vite dashboard
+├── src/landing/     # Landing page, in the app's own look, fed by the sample data
+├── src/tour/        # Guided tour
 ├── src/demo/        # Bundled sample data and the offline request handler
-└── tests/           # Demo-mode and backend-unavailable tests
+└── tests/           # Demo, routing, tour and backend-unavailable tests
 scripts/             # Demo data generator, historical backfill, ML baselines, LLM evals
 datasets/            # Curated cohorts, historical CSV, eval fixtures
 docs/                # Maintenance outcome definitions

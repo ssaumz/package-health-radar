@@ -4,12 +4,13 @@ const FOCUSABLE =
   'a[href], button:not(:disabled), input:not(:disabled):not([hidden]), select:not(:disabled), summary, [tabindex="0"]';
 
 /** Modal behaviour for overlays: moves focus in, keeps Tab inside, closes on Escape, restores focus. */
-export function useDialog<T extends HTMLElement>(onClose: () => void) {
+export function useDialog<T extends HTMLElement>(onClose: () => void, enabled = true) {
   const ref = useRef<T>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
   useEffect(() => {
+    if (!enabled) return;
     const panel = ref.current;
     const previous = document.activeElement as HTMLElement | null;
     panel?.focus();
@@ -42,7 +43,7 @@ export function useDialog<T extends HTMLElement>(onClose: () => void) {
       document.removeEventListener('keydown', onKey);
       previous?.focus?.();
     };
-  }, []);
+  }, [enabled]);
 
   return ref;
 }

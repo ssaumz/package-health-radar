@@ -9,7 +9,7 @@ export function scoreTier(score: number | null): ScoreTier {
 
 export function scoreLabel(score: number | null): string {
   if (score === null || score === undefined) return 'Not checked';
-  if (score >= 60) return 'High signals';
+  if (score >= 60) return 'Needs review';
   if (score >= 30) return 'Some signals';
   return 'Few signals';
 }

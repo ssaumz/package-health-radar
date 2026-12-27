@@ -36,6 +36,8 @@ export type PackageSignal = {
   label: string;
   value: string | number;
   effect: 'raises' | 'lowers' | 'context' | 'unknown' | string;
+  /** Missing in reports saved before points were recorded. */
+  points?: number;
   detail: string;
 };
 

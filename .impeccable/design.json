@@ -1,0 +1,480 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-27T20:34:48Z",
+  "title": "Design System: Package Health Radar",
+  "extensions": {
+    "colorMeta": {
+      "bg": {
+        "role": "neutral",
+        "displayName": "Ivory",
+        "canonical": "#f7f5ef",
+        "tonalRamp": [
+          "#0c0b07",
+          "#262521",
+          "#43423d",
+          "#63615c",
+          "#84827d",
+          "#a7a59f",
+          "#cbc9c3",
+          "#f0eee8"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#fffefb",
+        "tonalRamp": [
+          "#0c0b09",
+          "#262523",
+          "#434240",
+          "#62615f",
+          "#838280",
+          "#a6a5a2",
+          "#cac9c6",
+          "#efeeeb"
+        ]
+      },
+      "sunken": {
+        "role": "neutral",
+        "displayName": "Sunken Ivory",
+        "canonical": "#efece3",
+        "tonalRamp": [
+          "#0d0b06",
+          "#27251e",
+          "#44423b",
+          "#646159",
+          "#85827a",
+          "#a8a59c",
+          "#ccc9c0",
+          "#f1eee5"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#e4e0d5",
+        "tonalRamp": [
+          "#0e0b05",
+          "#28251d",
+          "#454239",
+          "#646158",
+          "#868278",
+          "#a9a59a",
+          "#cdc9be",
+          "#f2eee3"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Strong Hairline",
+        "canonical": "#cdc8b9",
+        "tonalRamp": [
+          "#0e0b03",
+          "#292519",
+          "#464235",
+          "#656154",
+          "#878274",
+          "#aaa596",
+          "#cec9ba",
+          "#f4eedf"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Charcoal",
+        "canonical": "#262b2b",
+        "tonalRamp": [
+          "#080c0c",
+          "#212626",
+          "#3e4343",
+          "#5d6262",
+          "#7e8484",
+          "#a0a6a6",
+          "#c4cbcb",
+          "#e9f0f0"
+        ]
+      },
+      "text-2": {
+        "role": "neutral",
+        "displayName": "Soft Charcoal",
+        "canonical": "#555b58",
+        "tonalRamp": [
+          "#080c0a",
+          "#212624",
+          "#3e4441",
+          "#5d6360",
+          "#7e8481",
+          "#a0a7a3",
+          "#c4cbc8",
+          "#e9f0ed"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "#646964",
+        "tonalRamp": [
+          "#090c09",
+          "#222622",
+          "#3f433f",
+          "#5e635e",
+          "#7f847f",
+          "#a1a7a1",
+          "#c5cbc5",
+          "#eaf0ea"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Sage",
+        "canonical": "#4c6853",
+        "tonalRamp": [
+          "#001003",
+          "#112c19",
+          "#2e4936",
+          "#4d6954",
+          "#6e8b75",
+          "#90ae97",
+          "#b3d2ba",
+          "#d8f8df"
+        ]
+      },
+      "accent-deep": {
+        "role": "secondary",
+        "displayName": "Deep Sage",
+        "canonical": "#3f5b47",
+        "tonalRamp": [
+          "#001003",
+          "#112c1a",
+          "#2e4936",
+          "#4d6955",
+          "#6d8b75",
+          "#8fae97",
+          "#b3d3bb",
+          "#d8f8e0"
+        ]
+      },
+      "accent-soft": {
+        "role": "secondary",
+        "displayName": "Soft Sage",
+        "canonical": "#e5ece2",
+        "tonalRamp": [
+          "#080d07",
+          "#22271f",
+          "#3e443c",
+          "#5d635b",
+          "#7e857c",
+          "#a1a79e",
+          "#c5ccc2",
+          "#eaf1e7"
+        ]
+      },
+      "accent-line": {
+        "role": "secondary",
+        "displayName": "Sage Line",
+        "canonical": "#c9d6c6",
+        "tonalRamp": [
+          "#060e04",
+          "#1e281c",
+          "#3b4638",
+          "#5a6557",
+          "#7a8678",
+          "#9da99a",
+          "#c1cebe",
+          "#e6f3e3"
+        ]
+      },
+      "low": {
+        "role": "tertiary",
+        "displayName": "App Low",
+        "canonical": "#478463",
+        "tonalRamp": [
+          "#001005",
+          "#012e1a",
+          "#0a4f31",
+          "#326f50",
+          "#549270",
+          "#77b592",
+          "#9bdab5",
+          "#c5fedc"
+        ]
+      },
+      "low-text": {
+        "role": "tertiary",
+        "displayName": "App Low Text",
+        "canonical": "#3f5b47",
+        "tonalRamp": [
+          "#001003",
+          "#112c1a",
+          "#2e4936",
+          "#4d6955",
+          "#6d8b75",
+          "#8fae97",
+          "#b3d3bb",
+          "#d8f8e0"
+        ]
+      },
+      "medium": {
+        "role": "tertiary",
+        "displayName": "App Medium",
+        "canonical": "#d0922a",
+        "tonalRamp": [
+          "#140800",
+          "#352000",
+          "#5b3b00",
+          "#835700",
+          "#ae7500",
+          "#d69731",
+          "#fcbc5b",
+          "#feebd2"
+        ]
+      },
+      "medium-text": {
+        "role": "tertiary",
+        "displayName": "App Medium Text",
+        "canonical": "#7d590f",
+        "tonalRamp": [
+          "#130900",
+          "#332100",
+          "#583c01",
+          "#7e5a10",
+          "#a17b39",
+          "#c59e5c",
+          "#ebc280",
+          "#ffecce"
+        ]
+      },
+      "medium-soft": {
+        "role": "tertiary",
+        "displayName": "App Medium Soft",
+        "canonical": "#f6ecd3",
+        "tonalRamp": [
+          "#110a00",
+          "#2c2410",
+          "#49412d",
+          "#69614b",
+          "#8b826b",
+          "#aea48d",
+          "#d2c8b0",
+          "#f8eed5"
+        ]
+      },
+      "risk": {
+        "role": "tertiary",
+        "displayName": "App Risk",
+        "canonical": "#b5452e",
+        "tonalRamp": [
+          "#200000",
+          "#4a0700",
+          "#7a1802",
+          "#a5361f",
+          "#cc5a42",
+          "#f47e64",
+          "#feb4a3",
+          "#ffe9e4"
+        ]
+      },
+      "risk-text": {
+        "role": "tertiary",
+        "displayName": "App Risk Text",
+        "canonical": "#9c3d2a",
+        "tonalRamp": [
+          "#200000",
+          "#490900",
+          "#781b07",
+          "#9e3f2c",
+          "#c4614c",
+          "#eb846e",
+          "#ffb4a3",
+          "#fee9e4"
+        ]
+      },
+      "risk-soft": {
+        "role": "tertiary",
+        "displayName": "App Risk Soft",
+        "canonical": "#f7e7e0",
+        "tonalRamp": [
+          "#120805",
+          "#2e221d",
+          "#4b3f39",
+          "#6b5e58",
+          "#8d7f79",
+          "#b0a19b",
+          "#d5c5bf",
+          "#fbebe4"
+        ]
+      },
+      "none": {
+        "role": "neutral",
+        "displayName": "Not Checked Mark",
+        "canonical": "#a5a699",
+        "tonalRamp": [
+          "#0b0c04",
+          "#25261c",
+          "#424338",
+          "#616256",
+          "#838377",
+          "#a5a699",
+          "#c9cabd",
+          "#eff0e2"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "App headline",
+        "purpose": "App page titles."
+      },
+      "title": {
+        "displayName": "App title",
+        "purpose": "App panel and section headings."
+      },
+      "body": {
+        "displayName": "App body",
+        "purpose": "App text."
+      },
+      "label": {
+        "displayName": "App label",
+        "purpose": "App controls."
+      },
+      "caption": {
+        "displayName": "App caption",
+        "purpose": "App table headers, ranges and notes."
+      },
+      "mono": {
+        "displayName": "App mono",
+        "purpose": "App package names."
+      }
+    },
+    "shadows": [
+      {
+        "name": "app-lift",
+        "value": "0 1px 2px rgba(60, 54, 38, 0.05), 0 12px 32px rgba(60, 54, 38, 0.08)",
+        "purpose": "App: sticky batch progress bar."
+      },
+      {
+        "name": "app-float",
+        "value": "0 2px 6px rgba(60, 54, 38, 0.08), 0 24px 64px rgba(60, 54, 38, 0.2)",
+        "purpose": "App: menus, package report, dialogs, toasts and tour cards."
+      }
+    ],
+    "motion": [
+      {
+        "name": "app-ease",
+        "value": "160ms cubic-bezier(0.2, 0.8, 0.3, 1)",
+        "purpose": "App: control state changes."
+      },
+      {
+        "name": "app-slide",
+        "value": "200ms cubic-bezier(0.2, 0.8, 0.3, 1)",
+        "purpose": "App: package report opens."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "app-wide",
+        "value": "1120px"
+      },
+      {
+        "name": "app-tabs",
+        "value": "900px"
+      },
+      {
+        "name": "app-phone",
+        "value": "600px"
+      },
+      {
+        "name": "app-watchlist-container",
+        "value": "780px"
+      },
+      {
+        "name": "app-panel-container",
+        "value": "560px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "description": "App: default action.",
+      "html": "<button class=\"ds-btn\">Menu</button>",
+      "css": ".ds-btn{font-family:var(--sans);display:inline-flex;align-items:center;justify-content:center;height:38px;padding:0 var(--s4);border-radius:var(--radius);font-size:var(--t-sm);font-weight:500;cursor:pointer;transition:background var(--ease),border-color var(--ease);border:1px solid var(--line-strong);background:var(--surface);color:var(--text)}.ds-btn:hover{background:var(--sunken)}.ds-btn:active{background:var(--line)}.ds-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
+      "refersTo": "button"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "description": "App: the main action in an area.",
+      "html": "<button class=\"ds-primary\">Look up package</button>",
+      "css": ".ds-primary{font-family:var(--sans);display:inline-flex;align-items:center;justify-content:center;height:38px;padding:0 var(--s4);border-radius:var(--radius);font-size:var(--t-sm);font-weight:500;cursor:pointer;transition:background var(--ease),border-color var(--ease);border:1px solid var(--accent);background:var(--accent);color:#fff}.ds-primary:hover{border-color:var(--accent-deep);background:var(--accent-deep)}.ds-primary:active{background:#334b3a}.ds-primary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
+      "refersTo": "button-primary"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "description": "App: text entry.",
+      "html": "<input class=\"ds-field\" aria-label=\"Package name\" placeholder=\"e.g. demo-flask-plugin\">",
+      "css": ".ds-field{font-family:var(--sans);width:100%;height:38px;padding:0 var(--s3);border:1px solid var(--line-strong);border-radius:var(--radius);background:var(--surface);color:var(--text);font-size:var(--t-sm);transition:border-color var(--ease)}.ds-field::placeholder{color:var(--muted)}.ds-field:hover{border-color:#b3ad9b}.ds-field:focus{border-color:var(--accent);outline:1px solid var(--accent)}",
+      "refersTo": "field"
+    },
+    {
+      "name": "Navigation",
+      "kind": "nav",
+      "description": "App: sidebar items.",
+      "html": "<nav class=\"ds-nav\"><a href=\"#\" aria-current=\"page\">Overview</a><a href=\"#\">Projects</a></nav>",
+      "css": ".ds-nav{display:grid;gap:2px;width:196px;font-family:var(--sans);font-size:var(--t-md)}.ds-nav a{display:flex;align-items:center;min-height:36px;padding:0 var(--s3);border-radius:var(--radius);color:var(--text-2);text-decoration:none;transition:background var(--ease),color var(--ease)}.ds-nav a:hover{background:var(--sunken);color:var(--text)}.ds-nav a[aria-current]{background:var(--accent-soft);color:var(--accent-deep);font-weight:600}.ds-nav a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}",
+      "refersTo": "nav-item-current"
+    },
+    {
+      "name": "Risk Status",
+      "kind": "custom",
+      "description": "App: score, words and a mark whose shape carries the level.",
+      "html": "<div class=\"ds-risks\"><span><i></i><b>12</b> Few signals</span><span><i class=\"ds-half\"></i><b>45</b> Some signals</span><span><i class=\"ds-full\"></i><b>87</b> Needs review</span><span><i class=\"ds-dot\"></i><b>—</b> Not checked</span></div>",
+      "css": ".ds-risks{display:grid;gap:var(--s2);font-family:var(--sans);font-size:var(--t-sm);color:var(--text-2)}.ds-risks span{display:inline-flex;align-items:center;gap:var(--s2)}.ds-risks b{min-width:3ch;color:var(--text);font-weight:650;font-variant-numeric:tabular-nums}.ds-risks i{box-sizing:border-box;width:10px;height:10px;border:2px solid var(--low);border-radius:50%}.ds-risks .ds-half{border-color:var(--medium);background:linear-gradient(to top,var(--medium) 50%,transparent 50%)}.ds-risks .ds-full{border-color:var(--risk);background:var(--risk)}.ds-risks .ds-dot{border:2px dotted var(--none)}"
+    },
+    {
+      "name": "Panel",
+      "kind": "card",
+      "description": "App: container for tables and lists.",
+      "html": "<section class=\"ds-panel\"><h2>Watchlist</h2><p>12 sample packages</p></section>",
+      "css": ".ds-panel{padding:20px var(--s5);border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--surface);color:var(--text);font-family:var(--sans);font-size:var(--t-md)}.ds-panel h2{margin:0;font-size:var(--t-lg);font-weight:600;line-height:1.35}.ds-panel p{margin:6px 0 0;color:var(--text-2)}",
+      "refersTo": "panel"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Workspace",
+    "overview": "Ivory paper, sage green, small type and thin lines, built for reading evidence closely. The landing page and the app share one look, so opening the demo never feels like arriving somewhere else.\n\nThe owner chose this on purpose. A bolder landing page (\"The Scorecard\", kept in `.impeccable/archive/scorecard/`) was built and set aside because it did not match the app and read as a product launch.",
+    "keyCharacteristics": [
+      "Light, flat in color, and calm. No gradients, glass or glow as decoration.",
+      "Small radii and hairline borders.",
+      "Risk is shown by shape and words as well as color.",
+      "The landing page shows real product parts filled with sample data, not illustrations."
+    ],
+    "rules": [
+      {
+        "name": "The Steady Figures Rule",
+        "body": "Workspace numbers that are compared or change in place use tabular figures.",
+        "section": "typography"
+      },
+      {
+        "name": "The Earned Shadow Rule",
+        "body": "In the app, a shadow means the element floats over the page. Panels and cards in the page never have one.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use the shared tokens on the landing page, so it matches the app.",
+      "Do give every score its band words: Few signals, Some signals, Needs review or Not checked.",
+      "Do label sample data as fictional wherever it appears.",
+      "Do aim for WCAG AA contrast and full keyboard use. This is an aim, not a set requirement (see PRODUCT.md)."
+    ],
+    "donts": [
+      "Don't give the landing page its own colors or typeface.",
+      "Don't use gradients, glass or glow as a visual style. Two functional exceptions exist: the hard half fill of the Some signals mark, and the fade mask that hints at more filters on narrow screens.",
+      "Don't put author names, credits or license text on the website.",
+      "Don't add GitHub to the landing page's top navigation.",
+      "Don't make a dark theme. The site must look distinct from the owner's other, dark project."
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+<!doctype html><meta charset=utf-8><title>The Scorecard</title><style>
+*{box-sizing:border-box;margin:0}body{width:1440px;height:900px;overflow:hidden;background:#8ccbe6;color:#12344d;font:500 18px/1.4 "Helvetica Neue",Arial,sans-serif}
+nav{display:flex;align-items:center;justify-content:space-between;padding:26px 48px;font-size:17px;font-weight:700}nav span+span{margin-left:32px;font-weight:500}
+h1{padding:18px 48px 0;font-size:100px;line-height:.95;letter-spacing:-.04em;font-weight:700;width:1390px}
+.act{position:absolute;right:48px;top:308px;display:flex;gap:12px}.btn{background:#12344d;color:#fff;padding:18px 26px;font-weight:700}.btn.b{background:#fff;color:#12344d}
+.say{position:absolute;left:48px;top:312px;width:640px;font-size:21px;line-height:1.4}
+.pick{position:absolute;left:0;right:0;top:432px;height:66px;background:#fff;display:flex;align-items:stretch;font-size:19px}.pick b{padding:20px 24px 0 48px}.pick span{padding:20px 26px 0;border-left:2px solid #8ccbe6}.pick .on{background:#12344d;color:#fff}
+.cards{position:absolute;left:0;right:0;top:498px;bottom:0;display:grid;grid-template-columns:repeat(5,1fr) 1.75fr}
+.c{border-right:2px solid #8ccbe6;padding:26px 22px;background:#fff;position:relative}.c p{font-size:18px;line-height:1.25;height:70px}.c strong{display:block;font-size:138px;line-height:1;letter-spacing:-.035em;margin-top:26px}.c small{position:absolute;left:22px;bottom:24px;font-size:15px}
+.c:nth-child(1){background:#d8492c;color:#fff}.c:nth-child(2){background:#f39a2d}.c:nth-child(3){background:#f7b661}.c:nth-child(4),.c:nth-child(5){background:#fff}
+.t{background:#d8492c;color:#fff;padding:26px 36px;position:relative}.t strong{display:block;font-size:222px;line-height:.9;letter-spacing:-.045em;margin-top:22px}.t p{font-size:24px;font-weight:700}.t small{position:absolute;left:36px;bottom:24px;font-size:17px}
+</style><nav><div>Package Health Radar</div><div><span>Features</span><span>How it works</span></div></nav>
+<h1>Know what’s happening beneath your dependencies.</h1>
+<p class=say>Five fixed rules judge how well a Python package is maintained. Every mark links to the public page it came from.</p>
+<div class=act><div class=btn>Explore the demo</div><div class="btn b">How it works</div></div>
+<div class=pick><b>Pick a sample package</b><span class=on>demo-legacy-sdk</span><span>demo-flask-plugin</span><span>demo-cli-kit</span><span>demo-http-client</span></div>
+<div class=cards><div class=c><p>Repository archived</p><strong>60</strong><small>GitHub repository</small></div><div class=c><p>No release for 940 days</p><strong>40</strong><small>GitHub releases</small></div><div class=c><p>No commits in a year</p><strong>35</strong><small>GitHub commits</small></div><div class=c><p>14 pull requests waiting</p><strong>12</strong><small>Pull requests</small></div><div class=c><p>30 issues unanswered</p><strong>8</strong><small>Issues</small></div><div class=t><p>Needs review</p><strong>100</strong><small>155 points. The score stops at 100.</small></div></div>
