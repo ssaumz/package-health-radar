@@ -1,31 +1,74 @@
-import { Bot, Database, Download, FlaskConical, History, Info } from 'lucide-react';
+import { Download } from 'lucide-react';
 import type { DatasetSummary, ResearchSummary } from '../types';
 import { formatShortDate } from '../utils';
+
+const count = (value: number | undefined) => (value === undefined ? '—' : value.toLocaleString());
 
 export function ResearchView({
   dataset,
   research,
   loading,
+  error,
+  onRetry,
 }: {
   dataset: DatasetSummary | null;
   research: ResearchSummary | null;
   loading: boolean;
+  error: string;
+  onRetry: () => void;
 }) {
   const bench = research?.discussion_benchmark;
   const cls = bench?.classification;
   const cm = cls?.confusion_matrix;
+  const history = research?.historical_backfill;
+  const cohort = research?.top_pypi_cohort;
+  const pending = loading && !research && !dataset;
+
+  const datasets = [
+    {
+      name: 'Live watchlist',
+      source: 'package_health.db',
+      about: dataset?.inactivity_proxy ?? 'Monthly snapshots can be labeled after a 12-month outcome window.',
+      note: dataset?.note ?? 'Research proxy only, not verified abandonment.',
+      figures: [
+        ['Snapshots', count(dataset?.snapshots)],
+        ['Labeled examples', count(dataset?.labeled_examples)],
+        ['First snapshot', dataset?.first_snapshot ? formatShortDate(dataset.first_snapshot) : '—'],
+      ],
+    },
+    {
+      name: 'Historical backfill',
+      source: 'datasets/package-health-historical.csv',
+      about: 'Monthly GitHub commit windows and PyPI release dates for tracked packages and curated deprecated controls.',
+      note:
+        history && !history.available
+          ? 'Not generated yet. Run scripts/backfill_historical_dataset.py.'
+          : `${count(research?.lightgbm_predictions_rows)} LightGBM held-out predictions saved.`,
+      figures: [
+        ['Monthly rows', count(history?.rows)],
+        ['Packages', count(history?.packages)],
+        ['Documented labels', count(history?.documented_events)],
+      ],
+    },
+    {
+      name: 'Top PyPI cohort',
+      source: 'datasets/package-history.sqlite3',
+      about: 'Resumable store built from a frozen cohort of top PyPI packages, for broader baseline evaluation.',
+      note: 'Continue collecting with python scripts/collect_package_history.py --limit 250.',
+      figures: [
+        ['Monthly records', count(cohort?.monthly_rows)],
+        ['Collected', count(cohort?.packages)],
+        ['Target cohort', count(cohort?.cohort_size)],
+      ],
+    },
+  ];
 
   return (
     <div>
       <header className="page-header">
         <div>
-          <p className="eyebrow">
-            DEPENDENCY INTELLIGENCE <span>/</span> RESEARCH &amp; DATA
-          </p>
-          <h1>ML research &amp; evaluation data</h1>
-          <p className="subtitle">
-            Local datasets, historical activity stores, and discussion benchmark results. Kept strictly separate from the live heuristic score.
-          </p>
+          <h1>Research &amp; data</h1>
+          <p>Offline datasets and evaluation results. Nothing on this page feeds the live risk score.</p>
         </div>
         <div className="header-actions">
           <a className="btn btn-primary" href="/api/dataset/training.csv" download>
@@ -34,145 +77,129 @@ export function ResearchView({
         </div>
       </header>
 
-      <div className="research-grid">
-        <article className="research-card">
-          <h3>
-            <Database size={17} color="var(--accent)" /> Live watchlist dataset
-          </h3>
-          <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: 0, lineHeight: 1.5 }}>
-            {dataset?.inactivity_proxy ?? 'Monthly snapshots become labelable after a 12-month future outcome window.'}
-          </p>
-          <div className="research-stats">
-            <div className="research-stat">
-              <strong>{loading ? '…' : (dataset?.snapshots ?? 0)}</strong>
-              <span>Saved snapshots</span>
-            </div>
-            <div className="research-stat">
-              <strong>{loading ? '…' : (dataset?.labeled_examples ?? 0)}</strong>
-              <span>Labeled examples</span>
-            </div>
-            <div className="research-stat">
-              <strong>{dataset?.first_snapshot ? formatShortDate(dataset.first_snapshot) : '—'}</strong>
-              <span>First snapshot</span>
-            </div>
-          </div>
-          <p style={{ fontSize: 11.5, color: 'var(--muted)', margin: 0 }}>
-            {dataset?.note ?? 'Research proxy only — not verified abandonment.'}
-          </p>
-        </article>
-
-        <article className="research-card">
-          <h3>
-            <History size={17} color="var(--accent)" /> Historical backfill CSV
-          </h3>
-          <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: 0, lineHeight: 1.5 }}>
-            Monthly GitHub commit windows and PyPI release dates for tracked packages and curated deprecated controls.
-          </p>
-          <div className="research-stats">
-            <div className="research-stat">
-              <strong>{research?.historical_backfill.rows.toLocaleString() ?? 0}</strong>
-              <span>Monthly rows</span>
-            </div>
-            <div className="research-stat">
-              <strong>{research?.historical_backfill.packages ?? 0}</strong>
-              <span>Packages</span>
-            </div>
-            <div className="research-stat">
-              <strong>{research?.historical_backfill.documented_events ?? 0}</strong>
-              <span>Documented labels</span>
-            </div>
-          </div>
-          <p style={{ fontSize: 11.5, color: 'var(--muted)', margin: 0 }}>
-            {research?.historical_backfill.available
-              ? `Source: datasets/package-health-historical.csv · ${research.lightgbm_predictions_rows} LightGBM held-out predictions saved.`
-              : 'Run scripts/backfill_historical_dataset.py to generate this dataset.'}
-          </p>
-        </article>
-
-        <article className="research-card">
-          <h3>
-            <FlaskConical size={17} color="var(--accent)" /> Top PyPI cohort store
-          </h3>
-          <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: 0, lineHeight: 1.5 }}>
-            Resumable SQLite store built from a frozen cohort of top PyPI packages for broader baseline evaluation.
-          </p>
-          <div className="research-stats">
-            <div className="research-stat">
-              <strong>{research?.top_pypi_cohort.packages ?? 0}</strong>
-              <span>Collected packages</span>
-            </div>
-            <div className="research-stat">
-              <strong>{research?.top_pypi_cohort.cohort_size ?? 250}</strong>
-              <span>Target cohort</span>
-            </div>
-            <div className="research-stat">
-              <strong>{research?.top_pypi_cohort.monthly_rows.toLocaleString() ?? 0}</strong>
-              <span>Monthly records</span>
-            </div>
-          </div>
-          <p style={{ fontSize: 11.5, color: 'var(--muted)', margin: 0 }}>
-            Run <code>python scripts/collect_package_history.py --limit 250</code> to continue filling <code>datasets/package-history.sqlite3</code>.
-          </p>
-        </article>
-
-        <article className="research-card">
-          <h3>
-            <Bot size={17} color="var(--accent)" /> Discussion benchmark
-          </h3>
-          {bench?.available && cls ? (
-            <>
-              <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: 0 }}>
-                <span className="mono">{bench.provider}/{bench.model}</span> on <strong>{bench.benchmark}</strong> ({cls.examples} real cases)
-              </p>
-              <div className="research-stats">
-                <div className="research-stat">
-                  <strong>{Math.round(cls.precision * 100)}%</strong>
-                  <span>Precision</span>
-                </div>
-                <div className="research-stat">
-                  <strong>{Math.round(cls.recall * 100)}%</strong>
-                  <span>Recall</span>
-                </div>
-                <div className="research-stat">
-                  <strong>{Math.round(cls.f1 * 100)}%</strong>
-                  <span>F1 score</span>
-                </div>
-              </div>
-              {cm && cm.length === 2 && (
-                <div className="confusion-matrix" aria-label="Confusion matrix">
-                  <div />
-                  <div style={{ textAlign: 'center', fontSize: 10.5, color: 'var(--muted)', fontWeight: 600 }}>Pred: Neg</div>
-                  <div style={{ textAlign: 'center', fontSize: 10.5, color: 'var(--muted)', fontWeight: 600 }}>Pred: Pos</div>
-                  <div style={{ fontSize: 10.5, color: 'var(--muted)', fontWeight: 600 }}>Actual: Neg</div>
-                  <div className="cm-cell tn">{cm[0][0]}<small>TN</small></div>
-                  <div className="cm-cell fp">{cm[0][1]}<small>FP</small></div>
-                  <div style={{ fontSize: 10.5, color: 'var(--muted)', fontWeight: 600 }}>Actual: Pos</div>
-                  <div className="cm-cell fn">{cm[1][0]}<small>FN</small></div>
-                  <div className="cm-cell tp">{cm[1][1]}<small>TP</small></div>
-                </div>
-              )}
-              <p style={{ fontSize: 11, color: 'var(--muted)', margin: 0 }}>
-                Small pilot benchmark with provisional annotations — treat as a smoke test, not a broad accuracy guarantee.
-              </p>
-            </>
-          ) : (
-            <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: 0 }}>
-              Run <code>python scripts/evaluate_discussions.py</code> to generate benchmark metrics.
-            </p>
-          )}
-        </article>
-      </div>
-
-      <section className="panel" style={{ padding: '18px 20px' }}>
-        <div className="section-title" style={{ marginBottom: 6 }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-            <Info size={15} color="var(--accent)" /> Methodology &amp; guardrails
+      {error && (
+        <div className="alert-banner" role="alert">
+          <span>
+            <strong>Could not load research data.</strong> {error}
           </span>
+          <button className="btn btn-sm" onClick={onRetry}>
+            Retry
+          </button>
         </div>
-        <p style={{ fontSize: 12.5, color: 'var(--muted)', margin: 0, lineHeight: 1.6 }}>
-          The live 0–100 score is a transparent rule-based heuristic combining explicit archive/inactive flags, GitHub release age, recent commit activity, stale open pull requests, and unanswered stale issues. Exploratory ML scripts (<code>scripts/train_baseline.py</code>, <code>scripts/train_lightgbm.py</code>) and the tool-using discussion agent (<code>app/agent.py</code>) stay strictly separated so every risk flag links directly back to public source evidence for human review.
-        </p>
+      )}
+
+      <section className="panel" aria-labelledby="datasets-title" aria-busy={pending}>
+        <div className="panel-toolbar">
+          <h2 id="datasets-title">Datasets</h2>
+        </div>
+        <ul className="dataset-list">
+          {datasets.map((item) => (
+            <li key={item.name}>
+              <div>
+                <h3>{item.name}</h3>
+                <code>{item.source}</code>
+                <p>{item.about}</p>
+                <p className="muted">{item.note}</p>
+              </div>
+              <dl>
+                {item.figures.map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{pending ? <span className="skeleton" style={{ width: 48 }} /> : value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </li>
+          ))}
+        </ul>
       </section>
+
+      <div className="research-columns">
+        <section className="panel" aria-labelledby="benchmark-title">
+          <div className="panel-toolbar">
+            <h2 id="benchmark-title">AI discussion benchmark</h2>
+          </div>
+          <div className="panel-body">
+            {bench?.available && cls ? (
+              <>
+                <p>
+                  <span className="mono">
+                    {bench.provider}/{bench.model}
+                  </span>{' '}
+                  on <span className="mono">{bench.benchmark}</span>, {cls.examples} real cases.
+                </p>
+                <div className="benchmark">
+                  <dl className="metrics">
+                    {(
+                      [
+                        ['Precision', cls.precision],
+                        ['Recall', cls.recall],
+                        ['F1 score', cls.f1],
+                      ] as [string, number][]
+                    ).map(([label, value]) => (
+                      <div key={label}>
+                        <dt>{label}</dt>
+                        <dd>{Math.round(value * 100)}%</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {cm && cm.length === 2 && (
+                    <table className="confusion">
+                      <caption className="sr-only">Confusion matrix</caption>
+                      <thead>
+                        <tr>
+                          <td />
+                          <th scope="col">Predicted no concern</th>
+                          <th scope="col">Predicted concern</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <th scope="row">No concern</th>
+                          <td className="hit">{cm[0][0]}</td>
+                          <td>{cm[0][1]}</td>
+                        </tr>
+                        <tr>
+                          <th scope="row">Concern</th>
+                          <td>{cm[1][0]}</td>
+                          <td className="hit">{cm[1][1]}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+                <p className="muted">
+                  Small pilot with provisional annotations. Treat it as a smoke test, not an accuracy guarantee.
+                </p>
+              </>
+            ) : pending ? (
+              <span className="skeleton" style={{ width: 220 }} />
+            ) : (
+              <p>
+                No benchmark results on this machine yet. Run <code>python scripts/evaluate_discussions.py</code> to
+                generate precision, recall and a confusion matrix.
+              </p>
+            )}
+          </div>
+        </section>
+
+        <section className="panel" aria-labelledby="method-title">
+          <div className="panel-toolbar">
+            <h2 id="method-title">How this relates to the live score</h2>
+          </div>
+          <div className="panel-body">
+            <p>
+              The live 0–100 score is a rule-based heuristic. It combines archive and inactive flags, GitHub release
+              age, recent commits, stale open pull requests, and unanswered stale issues.
+            </p>
+            <p>
+              The ML scripts (<code>train_baseline.py</code>, <code>train_lightgbm.py</code>) and the discussion agent (
+              <code>app/agent.py</code>) stay separate from it, so every risk flag links back to public evidence for
+              human review.
+            </p>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

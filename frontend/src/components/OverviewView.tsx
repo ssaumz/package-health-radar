@@ -1,21 +1,10 @@
-import { useMemo, useState } from 'react';
-import {
-  Activity,
-  AlertTriangle,
-  ArrowRight,
-  Boxes,
-  CircleAlert,
-  Play,
-  Plus,
-  RefreshCw,
-  Search,
-  ShieldCheck,
-  Sparkles,
-  Trash2,
-} from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { ArrowRight, Play, Plus, RefreshCw, Search, Trash2 } from 'lucide-react';
 import type { Project, TrackedPackage } from '../types';
 import { formatRelativeTime, formatShortDate } from '../utils';
-import { DeltaPill, ScoreBadge } from './ScoreBadge';
+import type { BatchState } from './BatchProgress';
+import { RiskDistribution } from './RiskDistribution';
+import { DeltaPill, ScoreBadge, StatusLabel } from './ScoreBadge';
 
 export type RiskFilter = 'all' | 'alerts' | 'high' | 'medium' | 'low' | 'unchecked';
 type SortKey = 'score_desc' | 'name_asc' | 'checked_desc' | 'delta_desc';
@@ -28,6 +17,7 @@ export function OverviewView({
   rows,
   projects,
   loading,
+  failed,
   checkingName,
   batchState,
   initialProjectFilter,
@@ -37,14 +27,14 @@ export function OverviewView({
   onRecheckPackage,
   onRemovePackage,
   onCheckBatch,
-  onCancelBatch,
   onOpenImport,
 }: {
   rows: PortfolioRow[];
   projects: Project[];
   loading: boolean;
+  failed: boolean;
   checkingName: string | null;
-  batchState: { active: boolean; done: number; total: number; current: string } | null;
+  batchState: BatchState | null;
   initialProjectFilter: string;
   onClearProjectFilter: () => void;
   onQuickCheck: (name: string, track: boolean) => Promise<void>;
@@ -52,12 +42,12 @@ export function OverviewView({
   onRecheckPackage: (name: string) => Promise<void>;
   onRemovePackage: (name: string) => Promise<void>;
   onCheckBatch: (names: string[], label: string) => Promise<void>;
-  onCancelBatch: () => void;
   onOpenImport: () => void;
 }) {
   const [quickName, setQuickName] = useState('');
   const [trackQuick, setTrackQuick] = useState(true);
   const [quickBusy, setQuickBusy] = useState(false);
+  const quickRef = useRef<HTMLInputElement>(null);
 
   const [query, setQuery] = useState('');
   const [riskFilter, setRiskFilter] = useState<RiskFilter>('all');
@@ -118,7 +108,10 @@ export function OverviewView({
   async function handleQuickSubmit(event: React.FormEvent) {
     event.preventDefault();
     const name = quickName.trim();
-    if (!name) return;
+    if (!name) {
+      quickRef.current?.focus();
+      return;
+    }
     setQuickBusy(true);
     try {
       await onQuickCheck(name, trackQuick);
@@ -129,25 +122,23 @@ export function OverviewView({
   }
 
   const uncheckedNames = stats.unchecked.map((r) => r.package_name);
+  const coverage = rows.length ? Math.round((stats.checked.length / rows.length) * 100) : 0;
+  const firstLoad = loading && rows.length === 0;
+  // Nothing loaded yet, or loading failed: show unknown values, never zeros.
+  const noData = rows.length === 0 && (loading || failed);
+  const isFiltered = riskFilter !== 'all' || Boolean(query) || activeProjectFilter !== 'all';
+  const toggleFilter = (key: RiskFilter) => setRiskFilter(riskFilter === key ? 'all' : key);
 
   return (
     <div>
       <header className="page-header">
         <div>
-          <p className="eyebrow">
-            DEPENDENCY INTELLIGENCE <span>/</span> OVERVIEW
-          </p>
           <h1>Portfolio overview</h1>
-          <p className="subtitle">
-            Monitor maintenance signals across Python dependencies, inspect saved history, and run AI thread reviews on demand.
-          </p>
+          <p>Maintenance signals across your Python dependencies, each one traceable to its public source.</p>
         </div>
         <div className="header-actions">
           {uncheckedNames.length > 0 && !batchState?.active && (
-            <button
-              className="btn btn-soft"
-              onClick={() => void onCheckBatch(uncheckedNames, 'unchecked packages')}
-            >
+            <button className="btn" onClick={() => void onCheckBatch(uncheckedNames, 'unchecked packages')}>
               <Play size={14} /> Check {uncheckedNames.length} unchecked
             </button>
           )}
@@ -163,171 +154,110 @@ export function OverviewView({
           >
             <RefreshCw size={14} className={batchState?.active ? 'spin' : ''} /> Re-check all
           </button>
-          <button className="btn btn-primary" onClick={onOpenImport}>
-            <Plus size={15} /> Import manifest
+          <button className="btn" onClick={onOpenImport}>
+            <Plus size={14} /> Import manifest
           </button>
         </div>
       </header>
 
-      <form className="quick-check-bar" onSubmit={(e) => void handleQuickSubmit(e)}>
-        <div className="quick-check-input-wrap">
-          <Search size={16} />
+      <form className="quick-check" onSubmit={(e) => void handleQuickSubmit(e)}>
+        <label className="field quick-check-field">
+          <Search size={16} aria-hidden="true" />
           <input
+            ref={quickRef}
+            className="mono"
             value={quickName}
             onChange={(e) => setQuickName(e.target.value)}
-            placeholder="Check any PyPI package live — e.g. httpx, flask, boto, onedrivesdk…"
+            placeholder="Check any PyPI package, e.g. httpx"
             aria-label="PyPI package name to check"
             autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
           />
-          <span className="quick-check-hint">PyPI</span>
-        </div>
-        <label className="quick-check-toggle">
-          <input
-            type="checkbox"
-            checked={trackQuick}
-            onChange={(e) => setTrackQuick(e.target.checked)}
-          />
+        </label>
+        <label className="checkbox">
+          <input type="checkbox" checked={trackQuick} onChange={(e) => setTrackQuick(e.target.checked)} />
           Add to watchlist
         </label>
-        <button type="submit" className="btn btn-primary" disabled={quickBusy || !quickName.trim()}>
-          {quickBusy ? <RefreshCw size={14} className="spin" /> : <Sparkles size={14} />}
+        <button type="submit" className="btn btn-primary" disabled={quickBusy}>
+          {quickBusy && <RefreshCw size={14} className="spin" />}
           {quickBusy ? 'Checking…' : 'Inspect package'}
         </button>
       </form>
 
-      {batchState && batchState.active && (
-        <div className="batch-banner" role="status" aria-live="polite">
-          <div className="batch-banner-top">
+      <section className="health-panel" aria-label="Portfolio health" aria-busy={firstLoad}>
+        <div className="health-summary">
+          <button type="button" className="health-lead" aria-pressed={riskFilter === 'high'} onClick={() => toggleFilter('high')}>
+            <strong>{firstLoad ? <span className="skeleton" style={{ width: 40 }} /> : noData ? '—' : stats.high.length}</strong>
             <span>
-              <RefreshCw size={13} className="spin" style={{ verticalAlign: -2, marginRight: 6 }} />
-              Checking {batchState.current} ({batchState.done}/{batchState.total})…
+              {stats.high.length === 1 ? 'package needs review' : 'packages need review'}
+              <small>Score of 60 or higher</small>
             </span>
-            <button className="btn btn-sm" onClick={onCancelBatch}>
-              Stop
+          </button>
+          <div className="health-rows">
+            <button type="button" title="Show all packages" onClick={() => setRiskFilter('all')}>
+              <span>Tracked packages</span>
+              <small>{!noData && `${projects.length} project${projects.length === 1 ? '' : 's'}`}</small>
+              <strong>{noData ? '—' : rows.length}</strong>
+            </button>
+            <div>
+              <span>Average score</span>
+              <small>{!noData && `of ${stats.checked.length} checked`}</small>
+              <strong>{stats.checked.length ? stats.avg : '—'}</strong>
+            </div>
+            <button type="button" aria-pressed={riskFilter === 'unchecked'} onClick={() => toggleFilter('unchecked')}>
+              <span>Check coverage</span>
+              <small>{!noData && `${stats.checked.length} of ${rows.length}`}</small>
+              <strong>{noData ? '—' : `${coverage}%`}</strong>
+            </button>
+            <button type="button" aria-pressed={riskFilter === 'alerts'} onClick={() => toggleFilter('alerts')}>
+              <span>Active alerts</span>
+              <small>high score or sharp rise</small>
+              <strong>{noData ? '—' : stats.alerts.length}</strong>
             </button>
           </div>
-          <div className="progress-track">
-            <div
-              className="progress-fill"
-              style={{ width: `${batchState.total ? (batchState.done / batchState.total) * 100 : 0}%` }}
-            />
-          </div>
         </div>
-      )}
-
-      <section className="metrics-grid" aria-label="Portfolio summary">
-        <button
-          type="button"
-          className={`metric-card ${riskFilter === 'all' ? 'selected' : ''}`}
-          onClick={() => setRiskFilter('all')}
-        >
-          <div className="metric-head">
-            <span>Tracked packages</span>
-            <span className="metric-icon">
-              <Boxes size={15} />
-            </span>
-          </div>
-          <div className="metric-value">{rows.length}</div>
-          <div className="metric-foot">across {projects.length} imported project{projects.length === 1 ? '' : 's'}</div>
-        </button>
-
-        <button
-          type="button"
-          className={`metric-card ${riskFilter === 'high' ? 'selected' : ''}`}
-          onClick={() => setRiskFilter(riskFilter === 'high' ? 'all' : 'high')}
-        >
-          <div className="metric-head">
-            <span>Need review</span>
-            <span className="metric-icon danger">
-              <CircleAlert size={15} />
-            </span>
-          </div>
-          <div className="metric-value">{stats.high.length}</div>
-          <div className="metric-foot">
-            score ≥ 60 · {stats.alerts.length} active alert{stats.alerts.length === 1 ? '' : 's'}
-          </div>
-        </button>
-
-        <button
-          type="button"
-          className={`metric-card ${riskFilter === 'medium' ? 'selected' : ''}`}
-          onClick={() => setRiskFilter(riskFilter === 'medium' ? 'all' : 'medium')}
-        >
-          <div className="metric-head">
-            <span>Average score</span>
-            <span className="metric-icon warn">
-              <Activity size={15} />
-            </span>
-          </div>
-          <div className="metric-value">
-            {stats.avg}
-            <em>/100</em>
-          </div>
-          <div className="metric-foot">
-            {stats.medium.length} moderate · {stats.low.length} few signals
-          </div>
-        </button>
-
-        <button
-          type="button"
-          className={`metric-card ${riskFilter === 'unchecked' ? 'selected' : ''}`}
-          onClick={() => setRiskFilter(riskFilter === 'unchecked' ? 'all' : 'unchecked')}
-        >
-          <div className="metric-head">
-            <span>Check coverage</span>
-            <span className="metric-icon ok">
-              <ShieldCheck size={15} />
-            </span>
-          </div>
-          <div className="metric-value">
-            {rows.length ? Math.round((stats.checked.length / rows.length) * 100) : 0}
-            <em>%</em>
-          </div>
-          <div className="metric-foot">
-            {stats.checked.length} of {rows.length} have saved snapshots
-          </div>
-        </button>
+        <RiskDistribution
+          rows={rows}
+          counts={{ low: stats.low.length, medium: stats.medium.length, high: stats.high.length }}
+          noData={noData}
+          selected={riskFilter}
+          onSelect={toggleFilter}
+        />
       </section>
 
-      <section className="panel">
+      <section className="panel" aria-label="Watchlist">
         <div className="panel-toolbar">
-          <div className="filter-pills" role="tablist" aria-label="Filter packages by signal level">
+          <h2>Watchlist</h2>
+          <div className="segmented" role="group" aria-label="Filter packages by signal level">
             {(
               [
                 ['all', 'All', rows.length],
                 ['alerts', 'Alerts', stats.alerts.length],
-                ['high', 'High ≥60', stats.high.length],
-                ['medium', 'Medium', stats.medium.length],
-                ['low', 'Low', stats.low.length],
+                ['high', 'High', stats.high.length],
+                ['medium', 'Some', stats.medium.length],
+                ['low', 'Few', stats.low.length],
                 ['unchecked', 'Unchecked', stats.unchecked.length],
               ] as [RiskFilter, string, number][]
             ).map(([key, label, count]) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={riskFilter === key}
-                className={`pill-btn ${riskFilter === key ? 'active' : ''}`}
-                onClick={() => setRiskFilter(key)}
-              >
-                {label} <span className="count">{count}</span>
+              <button key={key} type="button" aria-pressed={riskFilter === key} onClick={() => setRiskFilter(key)}>
+                {label} {!noData && <span>{count}</span>}
               </button>
             ))}
           </div>
 
           <div className="toolbar-right">
-            <label className="search-box">
-              <Search size={14} />
+            <label className="field">
+              <Search size={14} aria-hidden="true" />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Filter watchlist…"
+                placeholder="Filter watchlist"
                 aria-label="Filter watchlist"
               />
             </label>
-
             <select
-              className="select-input"
+              className="select"
               aria-label="Filter by project"
               value={activeProjectFilter}
               onChange={(e) => {
@@ -343,155 +273,180 @@ export function OverviewView({
               ))}
               <option value="__unassigned__">Unassigned</option>
             </select>
-
             <select
-              className="select-input"
+              className="select"
               aria-label="Sort packages"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortKey)}
             >
-              <option value="score_desc">Sort: Highest risk</option>
-              <option value="delta_desc">Sort: Biggest jump</option>
-              <option value="name_asc">Sort: Name (A–Z)</option>
-              <option value="checked_desc">Sort: Recently checked</option>
+              <option value="score_desc">Highest risk</option>
+              <option value="delta_desc">Biggest jump</option>
+              <option value="name_asc">Name A–Z</option>
+              <option value="checked_desc">Recently checked</option>
             </select>
           </div>
         </div>
 
-        <div className="table-wrap">
-          <table className="portfolio-table">
-            <thead>
-              <tr>
-                <th>Package</th>
-                <th>Project</th>
-                <th>Status &amp; signals</th>
-                <th>Last checked</th>
-                <th style={{ textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((row) => (
-                <tr
-                  key={row.package_name}
-                  tabIndex={0}
-                  onClick={() => onOpenPackage(row.package_name)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onOpenPackage(row.package_name);
-                    }
-                  }}
-                >
-                  <td>
-                    <div className="pkg-cell">
-                      <ScoreBadge score={row.score} />
-                      <div>
-                        <span className="pkg-name">
-                          {row.package_name}
-                          <DeltaPill delta={row.score_delta} />
-                        </span>
-                        <span className="pkg-repo">{row.repository ?? 'Repository resolved on first check'}</span>
-                      </div>
-                    </div>
+        <table className="data-table watchlist">
+          <thead>
+            <tr>
+              <th className="col-score">Score</th>
+              <th>Package</th>
+              <th>Signals</th>
+              <th>Project</th>
+              <th>Last checked</th>
+              <th>
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {firstLoad &&
+              Array.from({ length: 6 }, (_, i) => (
+                <tr key={i} className="skeleton-row" aria-hidden="true">
+                  <td className="col-score">
+                    <span className="skeleton" style={{ width: 44, height: 28 }} />
                   </td>
                   <td>
-                    <div className="project-tags">
-                      {row.projects.length ? (
-                        row.projects.map((p) => (
-                          <span className="tag-chip" key={p}>
-                            {p}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="tag-chip unassigned">Unassigned</span>
-                      )}
-                    </div>
+                    <span className="skeleton" style={{ width: 140 }} />
                   </td>
                   <td>
-                    {row.alert ? (
-                      <span className="signal-summary alert">
-                        <AlertTriangle size={14} style={{ flexShrink: 0 }} /> {row.alert}
-                      </span>
-                    ) : row.score === null ? (
-                      <span className="signal-summary muted">Waiting for first live check</span>
-                    ) : row.score >= 30 ? (
-                      <span className="signal-summary warn">Some maintenance signals — review evidence</span>
-                    ) : (
-                      <span className="signal-summary ok">Few warning signals detected</span>
-                    )}
+                    <span className="skeleton" style={{ width: 110 }} />
                   </td>
-                  <td className="date-cell">
-                    {formatRelativeTime(row.checked_at)}
-                    {row.checked_at && <small>{formatShortDate(row.checked_at)}</small>}
+                  <td>
+                    <span className="skeleton" style={{ width: 90 }} />
                   </td>
-                  <td onClick={(e) => e.stopPropagation()}>
-                    <div className="row-actions">
-                      <button
-                        className="btn btn-sm btn-icon"
-                        title={`Re-check ${row.package_name} live`}
-                        aria-label={`Re-check ${row.package_name} live`}
-                        disabled={checkingName === row.package_name}
-                        onClick={() => void onRecheckPackage(row.package_name)}
-                      >
-                        <RefreshCw size={13} className={checkingName === row.package_name ? 'spin' : ''} />
-                      </button>
-                      <button
-                        className="btn btn-sm btn-icon btn-danger-ghost"
-                        title={`Remove ${row.package_name} from watchlist`}
-                        aria-label={`Remove ${row.package_name} from watchlist`}
-                        onClick={() => void onRemovePackage(row.package_name)}
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                      <button
-                        className="btn btn-sm btn-soft"
-                        onClick={() => onOpenPackage(row.package_name)}
-                        aria-label={`Open ${row.package_name} report`}
-                      >
-                        Open <ArrowRight size={13} />
-                      </button>
-                    </div>
+                  <td>
+                    <span className="skeleton" style={{ width: 70 }} />
                   </td>
+                  <td />
                 </tr>
               ))}
-              {!filtered.length && (
-                <tr>
-                  <td colSpan={5}>
-                    <div className="empty-state">
-                      <Boxes size={26} color="var(--muted-light)" />
-                      <strong>{loading ? 'Loading watchlist…' : 'No packages match this filter'}</strong>
-                      <p>
-                        {loading
-                          ? 'Fetching tracked dependencies and saved snapshots.'
-                          : 'Try clearing your search or filter, or inspect a new package above.'}
-                      </p>
-                      {!loading && (riskFilter !== 'all' || query || activeProjectFilter !== 'all') && (
-                        <button
-                          className="btn btn-sm"
-                          onClick={() => {
-                            setRiskFilter('all');
-                            setQuery('');
-                            setProjectFilter('all');
-                            onClearProjectFilter();
-                          }}
-                        >
-                          Clear all filters
-                        </button>
-                      )}
+            {filtered.map((row) => (
+              <tr key={row.package_name} className="clickable" onClick={() => onOpenPackage(row.package_name)}>
+                <td className="col-score">
+                  <ScoreBadge score={row.score} />
+                </td>
+                <td className="col-package">
+                  <div className="pkg-name">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenPackage(row.package_name);
+                      }}
+                    >
+                      {row.package_name}
+                    </button>
+                    <DeltaPill delta={row.score_delta} />
+                  </div>
+                  <div className="pkg-repo">{row.repository ?? 'Repository found on first check'}</div>
+                </td>
+                <td className="col-signals">
+                  <StatusLabel score={row.score} />
+                  {/* At 60+ the alert only repeats the status label; a sharp rise is new information. */}
+                  {row.alert && (row.score ?? 0) < 60 && <div className="row-note">{row.alert}</div>}
+                </td>
+                <td className="col-project">
+                  {row.projects.length ? (
+                    <div className="tags">
+                      {row.projects.map((p) => (
+                        <span className="tag" key={p}>
+                          {p}
+                        </span>
+                      ))}
                     </div>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                  ) : (
+                    <span className="muted">Unassigned</span>
+                  )}
+                </td>
+                <td className="col-date">
+                  {row.checked_at ? (
+                    <time dateTime={row.checked_at} title={new Date(row.checked_at).toLocaleString()}>
+                      {formatRelativeTime(row.checked_at)}
+                      <small>{formatShortDate(row.checked_at)}</small>
+                    </time>
+                  ) : (
+                    <span className="muted">Never</span>
+                  )}
+                </td>
+                <td className="col-actions" onClick={(e) => e.stopPropagation()}>
+                  <div>
+                    <button
+                      type="button"
+                      className="btn btn-icon btn-ghost"
+                      title="Re-check live"
+                      aria-label={`Re-check ${row.package_name} live`}
+                      disabled={checkingName === row.package_name}
+                      onClick={() => void onRecheckPackage(row.package_name)}
+                    >
+                      <RefreshCw size={14} className={checkingName === row.package_name ? 'spin' : ''} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-icon btn-ghost btn-danger"
+                      title="Remove from watchlist"
+                      aria-label={`Remove ${row.package_name} from watchlist`}
+                      onClick={() => void onRemovePackage(row.package_name)}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-icon btn-ghost"
+                      title="Open report"
+                      aria-label={`Open ${row.package_name} report`}
+                      onClick={() => onOpenPackage(row.package_name)}
+                    >
+                      <ArrowRight size={14} />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
 
-        <div className="panel-footer">
-          <span>
-            Showing <strong>{filtered.length}</strong> of <strong>{rows.length}</strong> unique tracked packages
-          </span>
-          <span>Click any row for signals, history chart &amp; AI maintenance investigator</span>
-        </div>
+        {!filtered.length && !firstLoad && (
+          <div className="empty-state">
+            <strong>
+              {rows.length ? 'No packages match these filters' : failed ? 'Watchlist not loaded' : 'Your watchlist is empty'}
+            </strong>
+            <p>
+              {rows.length
+                ? 'Clear the filters to see all tracked packages.'
+                : failed
+                  ? 'Check that the server is running, then use Retry above.'
+                  : 'Inspect a package above, or import a requirements.txt or pyproject.toml.'}
+            </p>
+            {isFiltered && rows.length > 0 ? (
+              <button
+                className="btn"
+                onClick={() => {
+                  setRiskFilter('all');
+                  setQuery('');
+                  setProjectFilter('all');
+                  onClearProjectFilter();
+                }}
+              >
+                Clear all filters
+              </button>
+            ) : (
+              !rows.length &&
+              !failed && (
+                <button className="btn" onClick={onOpenImport}>
+                  <Plus size={14} /> Import manifest
+                </button>
+              )
+            )}
+          </div>
+        )}
+
+        {!noData && (
+          <div className="panel-footer">
+            Showing {filtered.length} of {rows.length} tracked packages
+          </div>
+        )}
       </section>
     </div>
   );

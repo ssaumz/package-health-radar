@@ -29,7 +29,7 @@ flowchart LR
 
 ## Key Features
 
-- **Portfolio Overview (`/`)** — Quick-check any PyPI package live (with optional auto-track), clickable KPI cards, risk/alert/project filters, sorting, score delta indicators (`+24` / `-8`), inline re-check/remove actions, and sequential batch checks with progress bar and cancel control.
+- **Portfolio Overview (`/`)** — Quick-check any PyPI package live (with optional auto-track), a risk score distribution with clickable portfolio stats, risk/alert/project filters, sorting, score delta indicators (`+24` / `-8`), inline re-check/remove actions, and sequential batch checks with progress bar and cancel control.
 - **Slide-over Package Drawer** — Loads instantly from the latest saved snapshot (`GET /api/package/{name}/latest`) with a **Re-check live** action, Track/Untrack toggle, and three tabs:
   - **Signals & evidence** — Transparent breakdown of archive/inactive status, release age, commit activity, stale open PRs, and unanswered stale issues, each linked to PyPI and filtered GitHub views.
   - **History** — Interactive SVG trend chart with hover tooltips, 60-point alert threshold line, and check history table.
@@ -97,7 +97,7 @@ frontend/            # React 18 + TypeScript + Vite dashboard
 ├── src/api.ts
 ├── src/types.ts
 ├── src/styles.css
-└── src/components/  # OverviewView, ProjectsView, ResearchView, PackageDrawer, HistoryChart, ImportModal, ScoreBadge, Toast
+└── src/components/  # OverviewView, RiskDistribution, ProjectsView, ResearchView, PackageDrawer, HistoryChart, ImportModal, BatchProgress, ScoreBadge, Toast
 
 scripts/             # Historical backfill, cohort collector, ML baselines & LLM evals
 datasets/            # Curated cohorts, historical CSV, eval fixtures
