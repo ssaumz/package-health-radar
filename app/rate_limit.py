@@ -15,6 +15,8 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from app.errors import CodedError
+
 MAX_SINGLE_WAIT = 65.0  # a per-minute token window resets within 60 seconds
 MAX_TOTAL_WAIT = 120.0  # most one investigation may spend sleeping
 MAX_RETRIES = 2
@@ -52,11 +54,14 @@ def _describe(seconds: float) -> str:
     return f"{math.ceil(seconds / 3600)} hours"
 
 
-def rate_limit_error(provider: str, seconds: float, daily: bool = False) -> HTTPException:
+def rate_limit_error(provider: str, seconds: float | None, daily: bool = False) -> CodedError:
+    """`seconds` is None when the provider gave no reset time; none is made up."""
     cause = "daily request limit is used up" if daily else "rate limit reached"
-    return HTTPException(
-        status_code=503,
-        detail=f"{provider.title()} {cause}. Try again in about {_describe(seconds)}.",
+    when = f"Try again in about {_describe(seconds)}." if seconds is not None else "Try again later."
+    return CodedError(
+        503, "provider_rate_limited", f"{provider.title()} {cause}. {when}",
+        public_detail=f"The shared {provider.title()} free-tier {cause}. {when}",
+        retry_after=math.ceil(seconds) if seconds else None,
     )
 
 
@@ -72,10 +77,7 @@ class RateLimiter:
     def investigation(self):
         """Refuse a second investigation instead of letting it drain the same budget."""
         if not self._lock.acquire(blocking=False):
-            raise HTTPException(
-                status_code=503,
-                detail="Another AI investigation is already running. Wait for it to finish, then try again.",
-            )
+            raise CodedError(503, "investigation_busy", "Another AI investigation is already running. Wait for it to finish, then try again.")
         try:
             self._waited = 0.0
             yield
@@ -119,10 +121,11 @@ class RateLimiter:
         if delay is None:
             reset_header = "x-ratelimit-reset-requests" if daily else "x-ratelimit-reset-tokens"
             delay = parse_duration(headers.get(reset_header))
+        known = delay
         if delay is None:
             delay = 10.0 * (attempt + 1)
         if attempt >= MAX_RETRIES:
-            raise rate_limit_error(provider, max(delay, 1.0), daily)
+            raise rate_limit_error(provider, None if known is None else max(known, 1.0), daily)
         self._wait(provider, delay, daily)
         self._token_budgets.pop(key, None)
 

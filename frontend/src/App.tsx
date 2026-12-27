@@ -443,6 +443,7 @@ export default function App({ view, active, link }: { view: View; active: boolea
 
       <main className="main" id="main" tabIndex={-1}>
         <UtilityBar
+          showSignIn={authConfigured || !config.isStatic}
           config={config}
           status={status}
           offline={Boolean(globalError)}
@@ -478,7 +479,7 @@ export default function App({ view, active, link }: { view: View; active: boolea
 
         {!demoMode && loading && !status && !globalError && (
           <p className="muted small" role="status">
-            Connecting to the live server. A sleeping free host takes about a minute to wake.
+            Connecting to the live server…
           </p>
         )}
 
@@ -493,6 +494,7 @@ export default function App({ view, active, link }: { view: View; active: boolea
 
         {view === 'overview' && (
           <OverviewView
+            ownerless={config.isStatic && !authConfigured}
             sample={demoMode}
             canEdit={isOwner}
             intro={
@@ -529,6 +531,7 @@ export default function App({ view, active, link }: { view: View; active: boolea
 
         {view === 'projects' && (
           <ProjectsView
+            ownerless={config.isStatic && !authConfigured}
             sample={demoMode}
             canEdit={isOwner}
             projects={projects}
@@ -588,6 +591,7 @@ export default function App({ view, active, link }: { view: View; active: boolea
           canEdit={isOwner}
           canCheck={canCheck}
           aiAllowance={session?.quota?.ai ?? null}
+          aiResetAt={session?.quota?.reset_at}
           name={open.name}
           report={open.report}
           missing={open.missing}

@@ -528,6 +528,7 @@ mark { padding: 1px 2px; border-radius: 2px; background: #cfdccb; color: inherit
 .analysis header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s1) var(--s4); }
 .analysis header strong { display: inline-flex; align-items: center; gap: var(--s2); font-size: var(--t-lg); font-weight: 600; }
 .analysis header span.mono { color: var(--muted); font: 400 var(--t-xs) var(--sans); }
+.analysis h4 { margin: 0; color: var(--muted); font-size: var(--t-xs); font-weight: 600; }
 .findings { display: grid; gap: var(--s4); }
 .findings strong { font-weight: 600; }
 .findings blockquote { margin: var(--s2) 0; padding: var(--s4); border-radius: var(--radius); background: var(--bg); font-size: var(--t-md); overflow-wrap: anywhere; }

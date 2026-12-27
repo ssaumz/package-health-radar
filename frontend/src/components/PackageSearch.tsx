@@ -74,8 +74,8 @@ export function PackageSearch({
       } else if (!canCheck && isMissing(issue)) {
         setMessage({
           kind: 'info',
-          text: `There is no saved report for ${wanted} yet, and new checks on this server are for its owner.`,
-          signIn: true,
+          text: `There is no saved report for ${wanted} yet, and ${authConfigured ? 'new checks on this server are for its owner' : 'new checks are not enabled on this server'}.`,
+          signIn: authConfigured,
         });
       } else {
         setMessage({ kind: 'error', text: issue instanceof Error ? issue.message : 'The package lookup failed. Try again.' });
@@ -171,7 +171,7 @@ export function PackageSearch({
             {message.text}{' '}
             {message.signIn && (
               <button type="button" className="link" onClick={onSignIn}>
-                {authConfigured ? 'Sign in to check it' : 'How to enable checks'}
+                Sign in to check it
               </button>
             )}
             {message.goLive &&
@@ -188,14 +188,22 @@ export function PackageSearch({
         ) : sample ? null : canCheck ? (
           note && <p>{note}</p>
         ) : (
-          sessionKnown && (
+          sessionKnown &&
+          (!authConfigured ? (
+            <p>
+              New checks are not enabled on this server.{' '}
+              <a className="link" href={`${REPOSITORY}#self-hosting`} target="_blank" rel="noreferrer">
+                How to run your own
+              </a>
+            </p>
+          ) : (
             <p>
               Without signing in, search opens reports that are already saved.{' '}
               <button type="button" className="link" onClick={onSignIn}>
-                {authConfigured ? 'Sign in to run new checks' : 'How to enable new checks'}
+                Sign in to run new checks
               </button>
             </p>
-          )
+          ))
         )}
       </div>
 

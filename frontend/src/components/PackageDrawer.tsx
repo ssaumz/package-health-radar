@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, X } from 'lucide-react';
-import {
-  getDiscussionHistory,
-  getHistory,
-  runDiscussionAnalysis,
-} from '../api';
+import { getDiscussionHistory, getHistory, type ApiError } from '../api';
+import { investigate, pendingRun, visitResults } from '../investigations';
+import { config, switchMode } from '../mode';
+import { InvestigationError, LimitReached, SELF_HOST } from './InvestigationNotice';
 import { sourceKey } from '../demo/sources';
 import { reportHash, type ReportTab } from '../route';
 import { pointsText, SCORE_RULES, scoreSum } from '../scoring';
@@ -132,8 +131,14 @@ function AnalysisCard({ analysis, onSample }: { analysis: DiscussionAnalysis; on
         </span>
       </header>
 
-      {analysis.assessment && <p>{analysis.assessment}</p>}
+      {analysis.assessment && (
+        <>
+          <h4>AI interpretation, not verified</h4>
+          <p>{analysis.assessment}</p>
+        </>
+      )}
 
+      <h4>Verified quotes from public discussions</h4>
       {!analysis.findings.length ? (
         <p className="muted">No quotes expressing an explicit maintenance concern were found in these threads.</p>
       ) : (
@@ -198,6 +203,7 @@ export function PackageDrawer({
   canEdit,
   canCheck,
   aiAllowance,
+  aiResetAt,
   onQuotaUsed,
   name,
   report,
@@ -223,6 +229,7 @@ export function PackageDrawer({
   canEdit: boolean;
   canCheck: boolean;
   aiAllowance: Allowance | null;
+  aiResetAt?: string;
   onQuotaUsed: () => void;
   name: string;
   report: PackageReport | null;
@@ -245,7 +252,9 @@ export function PackageDrawer({
   const [analysesLoading, setAnalysesLoading] = useState(false);
   const [analysesError, setAnalysesError] = useState('');
   const [agentRunning, setAgentRunning] = useState(false);
-  const [agentError, setAgentError] = useState('');
+  const [agentError, setAgentError] = useState<ApiError | Error | null>(null);
+  const [justFinished, setJustFinished] = useState(false);
+  const mounted = useRef(true);
 
   const packageName = report?.name ?? '';
 
@@ -263,7 +272,8 @@ export function PackageDrawer({
   }, [source]);
 
   useEffect(() => {
-    setAgentError('');
+    setAgentError(null);
+    setJustFinished(false);
     if (!packageName) return;
     let cancelled = false;
     setHistoryLoading(true);
@@ -285,11 +295,11 @@ export function PackageDrawer({
 
     getDiscussionHistory(packageName)
       .then((res) => {
-        if (!cancelled) setAnalyses(res.analyses);
+        if (!cancelled) setAnalyses([...visitResults(packageName), ...res.analyses]);
       })
       .catch((issue: unknown) => {
         if (cancelled) return;
-        setAnalyses([]);
+        setAnalyses(visitResults(packageName));
         setAnalysesError(issue instanceof Error ? issue.message : 'Could not load saved investigations.');
       })
       .finally(() => {
@@ -301,21 +311,41 @@ export function PackageDrawer({
     };
   }, [packageName, report?.checked_at]);
 
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  // A run started before the report was closed is picked up again.
+  useEffect(() => {
+    if (packageName && pendingRun(packageName)) void handleRunAgent();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [packageName]);
+
   async function handleRunAgent() {
     if (!packageName) return;
     setAgentRunning(true);
-    setAgentError('');
+    setAgentError(null);
+    setJustFinished(false);
     try {
-      const result = await runDiscussionAnalysis(packageName);
-      setAnalyses((prev) => [result, ...prev]);
+      const result = await investigate(packageName, !canEdit);
+      if (mounted.current) {
+        setAnalyses((prev) => (prev.includes(result) ? prev : [result, ...prev]));
+        setJustFinished(true);
+      }
       onAnalysisSaved(packageName);
     } catch (issue) {
-      setAgentError(issue instanceof Error ? issue.message : 'The investigation failed.');
+      if (mounted.current) setAgentError(issue instanceof Error ? issue : new Error('The investigation failed.'));
     } finally {
-      setAgentRunning(false);
+      if (mounted.current) setAgentRunning(false);
       onQuotaUsed();
     }
   }
+
+  const aiAvailable = canCheck && Boolean(status?.llm_configured);
+  const usedUp = aiAvailable && aiAllowance?.remaining === 0;
 
   // Links already shown beside a signal are not repeated.
   const cited = new Set(report?.signals.map((signal) => SIGNAL_SOURCE[signal.label]));
@@ -562,39 +592,62 @@ export function PackageDrawer({
                     A read-only agent checks repository status, searches issues and reads threads in at most four steps.
                     Every quote it returns is matched word for word against the source.
                   </p>
-                  {!canEdit && (!sample || latestAnalysis) && (
+                  {sample ? (
+                    latestAnalysis && (
+                      <p>This is a sample investigation of an invented discussion. Nothing was sent to any provider.</p>
+                    )
+                  ) : canEdit ? (
+                    status && (
+                      <p className="mono">
+                        {status.llm_configured
+                          ? `${status.llm_provider} / ${status.llm_model}`
+                          : `No API key found for ${status.llm_provider}. Add one to .env and restart the server.`}
+                      </p>
+                    )
+                  ) : aiAvailable ? (
                     <p>
-                      {canCheck
-                        ? 'Your result is shown only to you and is not saved.'
-                        : sample
-                          ? 'This is a sample investigation of an invented discussion. Nothing was sent to any provider.'
-                          : 'Only the owner can run new investigations. Saved ones are shown below.'}
+                      AI investigations use a shared free-tier provider. Usage is limited to keep the public application
+                      free and prevent abuse. Your result is shown only to you and is not saved.
+                    </p>
+                  ) : (
+                    <p>
+                      New AI investigations are not enabled on this server.{' '}
+                      <a className="link" href={SELF_HOST} target="_blank" rel="noreferrer">
+                        How to run your own
+                      </a>
                     </p>
                   )}
-                  {canCheck && aiAllowance && (
+                  {aiAvailable && aiAllowance && (
                     <p className="mono">
-                      {aiAllowance.remaining} of {aiAllowance.limit} investigations left today
-                    </p>
-                  )}
-                  {canEdit && status && (
-                    <p className="mono">
-                      {status.llm_configured
-                        ? `${status.llm_provider} / ${status.llm_model}`
-                        : `No API key found for ${status.llm_provider}. Add one to .env and restart the server.`}
+                      {usedUp
+                        ? 'No investigations left today'
+                        : `${aiAllowance.remaining} of ${aiAllowance.limit} investigations left today`}
                     </p>
                   )}
                 </div>
-                {canCheck && <button type="button" className="btn btn-primary" disabled={agentRunning} onClick={() => void handleRunAgent()}>
-                  {agentRunning ? 'Investigating…' : 'Run investigation'}
-                </button>}
+                {aiAvailable && (
+                  <button type="button" className="btn btn-primary" disabled={agentRunning || usedUp} onClick={() => void handleRunAgent()}>
+                    {agentRunning ? 'Investigating…' : 'Run investigation'}
+                  </button>
+                )}
+                {sample && config.liveAvailable && (
+                  <button type="button" className="btn btn-primary" onClick={() => switchMode('live')}>
+                    Investigate real packages
+                  </button>
+                )}
               </div>
 
-              {agentError && (
-                <div className="alert-banner" role="alert">
-                  <span>
-                    <strong>Investigation failed.</strong> {agentError}
-                  </span>
-                </div>
+              <p className="muted small" role="status">
+                {agentRunning
+                  ? 'Reading public issues. This can take a few minutes on a free tier.'
+                  : justFinished
+                    ? 'Investigation complete.'
+                    : ''}
+              </p>
+              {agentError ? (
+                <InvestigationError error={agentError} />
+              ) : (
+                usedUp && <LimitReached resetAt={aiResetAt} />
               )}
 
               {analysesLoading ? (
@@ -622,7 +675,7 @@ export function PackageDrawer({
                 <div className="empty-state framed">
                   <strong>{sample ? `No sample investigation for ${name}` : 'No investigation yet'}</strong>
                   <p>
-                    {canCheck
+                    {aiAvailable
                       ? `Run an investigation to look for maintainer statements about ${report.name}.`
                       : sample ? (
                           <a className="link" href={reportHash({ name: 'demo-legacy-sdk', tab: 'investigation' })}>

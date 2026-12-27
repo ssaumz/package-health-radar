@@ -1,3 +1,4 @@
+import { REPOSITORY } from '../mode';
 import { Trash2 } from 'lucide-react';
 import { riskiestFirst, summarizeRisk } from '../portfolio';
 import type { ImportManifestResult, Project, TrackedPackage } from '../types';
@@ -58,6 +59,7 @@ function DependencyList({ deps, onOpen }: { deps: TrackedPackage[]; onOpen: (nam
 
 export function ProjectsView({
   sample,
+  ownerless,
   canEdit,
   projects,
   unassigned,
@@ -74,6 +76,8 @@ export function ProjectsView({
   batchActive,
 }: {
   sample: boolean;
+  /** The public site: no one can sign in, so nothing can be imported. */
+  ownerless: boolean;
   canEdit: boolean;
   projects: Project[];
   unassigned: TrackedPackage[];
@@ -98,7 +102,7 @@ export function ProjectsView({
         </div>
       </header>
 
-      {!sample && (
+      {!sample && !ownerless && (
         <section className="import" aria-labelledby="import-title">
           <div>
             <h2 id="import-title">Import a project</h2>
@@ -185,7 +189,9 @@ export function ProjectsView({
             <p>
               {failed
                 ? 'Check that the server is running, then use Retry above.'
-                : canEdit
+                : ownerless
+                  ? 'The public site does not store projects.'
+                  : canEdit
                   ? 'Use the form above to add your first one.'
                   : 'The owner has not imported any manifests yet.'}
             </p>
@@ -224,6 +230,15 @@ export function ProjectsView({
         </section>
       )}
 
+      {!sample && ownerless && (
+        <p className="after-note">
+          The public site keeps no projects. To import your own,{' '}
+          <a className="link" href={`${REPOSITORY}#self-hosting`} target="_blank" rel="noreferrer">
+            run your own copy
+          </a>
+          .
+        </p>
+      )}
       {sample && (
         <p className="after-note">
           In the live app, these come from a <code>requirements.txt</code> or <code>pyproject.toml</code> you import.

@@ -66,7 +66,7 @@ Requires Python 3.10+.
 ```bash
 python -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements.txt   # requirements-research.txt adds the ML scripts and MCP server
 cp .env.example .env        # Every value is optional; see Configuration
 ```
 
@@ -94,55 +94,83 @@ Open:
 
 For frontend hot-reload during development, keep FastAPI running on port `8000` and run `npm run dev` inside `frontend/` (`http://127.0.0.1:5173`).
 
-## Deploying for free
+## Why the public site has limits
 
-The demo is a static site and works on its own. The live backend is optional and can be added later.
+The public deployment uses one shared free-tier Groq key and one GitHub token. Allowances are deliberately small so the site stays free and no single visitor can use everything up. When they run out, the app says so; it never shows sample results in their place. For more capacity and your own control, run your own copy with your own keys. Your provider's quotas, limits and terms still apply. The public site never asks visitors for API keys.
 
-### 1. Frontend on Vercel (Hobby)
+## Self-hosting
+
+**You need:** Python 3.10+, Node.js 22.6+, Git, a [Groq API key](https://console.groq.com/keys) and a [GitHub token](https://github.com/settings/personal-access-tokens) with read-only access to public repositories.
+
+```bash
+git clone https://github.com/ssaumz/package-health-radar.git
+cd package-health-radar
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env
+npm ci --prefix frontend
+```
+
+Set these in `.env`:
+
+```bash
+GROQ_API_KEY=            # your Groq key
+GITHUB_TOKEN=            # your GitHub token
+LLM_PROVIDER=groq
+GROQ_MODEL=openai/gpt-oss-20b
+OWNER_PASSWORD=          # 12+ characters: unlimited-by-visitor-rules owner access
+VISITOR_SECRET=          # optional, 32+ random characters: lets signed-out visitors run checks
+```
+
+Then build and run. The API and dashboard are served together at http://127.0.0.1:8000.
+
+```bash
+npm run build --prefix frontend
+uvicorn app.main:app
+```
+
+For live reload, run `uvicorn app.main:app --reload` and, in a second terminal, `npm run dev --prefix frontend` (http://127.0.0.1:5173). Daily allowances still apply locally, including to the owner; raise them with the `*_LIMIT` variables below.
+
+## Deploying to Vercel
+
+One Vercel project serves both parts, configured by [`vercel.json`](vercel.json) with [Vercel Services](https://vercel.com/docs/services) (in beta): `web` is the Vite site in `frontend/`, and `api` is the FastAPI app, which receives `/api/*` on the same origin. Vercel Hobby is for non-commercial use.
+
+**1. Project settings**
 
 | Setting | Value |
 | --- | --- |
-| Root Directory | `frontend` |
-| Framework Preset | Vite |
-| Install Command | `npm ci` |
-| Build Command | `npm run build` |
-| Output Directory | `dist` |
-| Environment variables | **None** for the demo |
+| Root Directory | the repository root (leave empty) |
+| Framework Preset | Services |
+| Build, output and install commands | leave unset; `vercel.json` and framework detection handle them |
 
-[`frontend/vercel.json`](frontend/vercel.json) already sets the commands and output. Vercel's `VERCEL` variable switches the build to the standalone, demo-first site. Vercel Hobby is for non-commercial use.
+If you deployed the earlier demo with Root Directory `frontend`, change it to the repository root.
 
-### 2. Optional live backend on Render (free)
+**2. Add a free Upstash Redis store.** In the project, open Storage, choose Upstash for Redis on its **Free** plan, and connect it. It sets `KV_REST_API_URL` and `KV_REST_API_TOKEN` (`UPSTASH_REDIS_REST_URL` / `_TOKEN` also work). Serverless instances share no memory or disk, so allowances and the one-at-a-time lock live there. **Without it, live checks and investigations stay switched off**; the demo still works.
 
-1. In Render, create a **Blueprint** from this repository. [`render.yaml`](render.yaml) configures a free web service.
-2. Enter `ALLOWED_ORIGINS` (your Vercel URL, no trailing slash) and `GITHUB_TOKEN`. `GROQ_API_KEY` is optional. `VISITOR_SECRET` is generated for you.
-3. Add this to `frontend/vercel.json`, using your Render address:
+**3. Environment variables**
 
-   ```json
-   "rewrites": [
-     { "source": "/api/:path*", "destination": "https://YOUR-SERVICE.onrender.com/api/:path*" }
-   ]
-   ```
+| Variable | Required | Secret |
+| --- | --- | --- |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | yes (added by step 2) | yes |
+| `VISITOR_SECRET` (`python -c "import secrets; print(secrets.token_hex(32))"`) | yes | yes |
+| `GROQ_API_KEY` (use a free-plan key so it cannot be billed) | yes, for AI | yes |
+| `GITHUB_TOKEN` | yes | yes |
+| `LLM_PROVIDER=groq`, `GROQ_MODEL=openai/gpt-oss-20b` | optional (these are the defaults) | no |
+| `*_LIMIT` variables below | optional | no |
+| `ALLOWED_ORIGINS` | only if requests are refused with "Request origin is not allowed" | no |
 
-4. In Vercel, set `VITE_API_URL` to `/`, then redeploy. The demo banner gains a **Check real packages** button.
+Do not prefix any of these with `VITE_`: that would publish them in the browser. Leave `OWNER_PASSWORD` and `TRUSTED_PROXY_HOPS` unset.
 
-The rewrite keeps the API on the dashboard's own origin, which the sign-in and quota cookies require. For that reason `VITE_API_URL` must be a path; the build rejects a full URL.
+**4. Deploy**, then open the site, choose **Check real packages**, and run one check and one investigation.
 
-### Free-tier limitations
+### How the hosted version differs
 
-- **The backend sleeps** after about 15 minutes without traffic. The first request then takes about a minute.
-- **Nothing persists.** The SQLite database is reset on every restart, including the watchlist, history and daily quota counters. Visitor limits therefore reset too, and the provider's own limits are the real ceiling.
-- **No continuous monitoring.** Checks run only while the server is awake.
-- **Owner features are off** (`OWNER_PASSWORD` unset), because changes would be lost.
-- **Visitors may share one IP allowance** (6 checks and 3 investigations a day in total), because `TRUSTED_PROXY_HOPS` is `0` behind the proxies. Raise it only after confirming your proxy chain.
-- **Long investigations** can exceed Vercel's 120-second proxy limit.
-- **Cost stays at $0** only while your Groq key is on the free plan.
-
-### Using your own API keys
-
-Visitors cannot enter their own keys: handling them would mean receiving and protecting other people's credentials. To use your own GitHub and Groq limits, **self-host** and put your keys in `.env` or your host's environment variables. Keys are read only by the backend and are never part of the frontend build.
-
-- **GitHub:** create a [fine-grained token](https://github.com/settings/personal-access-tokens) with read-only access to public repositories.
-- **Groq:** create a key at [console.groq.com](https://console.groq.com/keys).
+- **No owner sign-in, watchlist or projects.** They need lasting storage, so they are for self-hosted copies.
+- **Nothing is saved.** Reports and investigations stay in the visitor's browser tab until it is reloaded.
+- **No daily background checks.**
+- An investigation has 240 seconds (`INVESTIGATION_TIMEOUT_SECONDS`); the function is limited to 300.
+- It reads repository issues and their comments, not pull request or GitHub Discussions text.
 
 ## Project Structure
 
@@ -176,8 +204,13 @@ Copy `.env.example` to `.env` (`.env` is Git-ignored — never commit real keys)
 | `ALLOWED_ORIGINS` | The dashboard's URL when it is hosted apart from the backend. |
 | `TRUSTED_PROXY_HOPS` | Reverse proxies whose `X-Forwarded-For` entry is trusted (default `0`). |
 | `SCHEDULER_ENABLED` | `false` stops background checks (default `true`). |
+| `VISITOR_DAILY_AI_LIMIT` / `VISITOR_DAILY_CHECK_LIMIT` | Per visitor per UTC day (2 / 3). |
+| `IP_DAILY_AI_LIMIT` / `IP_DAILY_CHECK_LIMIT` | Per network address (3 / 6). |
+| `PUBLIC_DAILY_AI_LIMIT` / `PUBLIC_DAILY_CHECK_LIMIT` | All visitors together (8 / 30). |
+| `TOTAL_DAILY_AI_LIMIT` | Every investigation, owner included (10). |
+| `INVESTIGATION_TIMEOUT_SECONDS` | Longest investigation (240). |
 
-LLM calls run **only** when you click **Investigate signals** — never during daily checks.
+LLM calls run **only** when you click **Run investigation** — never during daily checks.
 
 ## Access control
 
@@ -187,7 +220,7 @@ Anyone can read the dashboard. Managing the watchlist and projects, imports and 
 - Set `VISITOR_SECRET` (32+ random characters) to let visitors run demo checks and investigations. Without it they can only read. Demo checks also need `GITHUB_TOKEN`.
 - **Visitor results are returned to that visitor only and are never saved.**
 - Set `ALLOWED_ORIGINS` only when the frontend is served from another origin, and `TRUSTED_PROXY_HOPS` only for reverse proxies you control.
-- Sessions, the AI lock and the lookup throttle are held in memory, so run one server process. Daily quotas are stored in SQLite.
+- When self-hosting, sessions, the AI lock and the lookup throttle are held in memory, so run one server process; daily quotas are stored in SQLite. On Vercel, quotas, lock and throttle are in Upstash Redis.
 
 | Per UTC day | Live checks | AI investigations |
 | --- | --- | --- |
@@ -197,7 +230,7 @@ Anyone can read the dashboard. Managing the watchlist and projects, imports and 
 | Owner | 20 | 2 |
 | Everyone, owner included | | 10 |
 
-Quotas are charged before any GitHub or model call and are not refunded on failure. Limits are in [app/limits.py](app/limits.py).
+Quotas are charged before any GitHub or model call and are not refunded on failure. Defaults are in [app/limits.py](app/limits.py). Days reset at 00:00 UTC. A refused request returns HTTP 429 with `code: "app_quota"` and `reset_at`; a provider limit returns HTTP 503 with `code: "provider_rate_limited"`.
 
 ## GitHub limits and daily checks
 
@@ -230,7 +263,7 @@ Quotas are charged before any GitHub or model call and are not refunded on failu
 
 ## AI Investigator & MCP Server
 
-The package drawer's **Investigate signals** action runs a read-only agent limited to 4 tool rounds scoped strictly to the selected repository:
+The report's **Run investigation** action runs a read-only agent limited to 4 model calls scoped strictly to the selected repository:
 1. `inspect_repository` — archived flag, latest push date, recent releases and commits.
 2. `search_issues` — search public issues for maintenance topics.
 3. `read_issue_thread` — read an issue and up to five recent comments.

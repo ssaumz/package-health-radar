@@ -9,6 +9,8 @@ import os
 import secrets
 from dataclasses import dataclass
 
+from app import config
+
 COOKIE_NAME = "radar_visitor"
 COOKIE_SECONDS = 30 * 24 * 60 * 60
 MIN_SECRET_LENGTH = 32
@@ -53,8 +55,10 @@ def csrf_for(visitor_id: str) -> str:
 
 
 def trusted_proxy_hops() -> int:
+    # Vercel overwrites X-Forwarded-For with the client's address, so one hop can be trusted there.
+    default = "1" if config.serverless() else "0"
     try:
-        return max(0, int(os.getenv("TRUSTED_PROXY_HOPS", "0")))
+        return max(0, int(os.getenv("TRUSTED_PROXY_HOPS", "").strip() or default))
     except ValueError:
         return 0
 

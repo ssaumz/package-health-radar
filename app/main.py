@@ -18,7 +18,7 @@ from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from app import github, limits, quota
+from app import config, github, limits, quota
 from app.agent import MAX_TOOL_CALLS, run_discussion_agent
 from app.auth import BodyLimit, OwnerGuard
 from app.auth import router as auth_router
@@ -31,6 +31,7 @@ from app.config import (
 from app.dataset import INACTIVITY_PROXY, build_training_rows, get_research_summary
 from app.db import database, enrich_package_row, initialize_db
 from app.discussions import request_llm_findings, validate_findings
+from app.errors import CodedError
 from app.external import MAX_DISCUSSION_REQUESTS, fetch_github_discussions, fetch_json, github_repo_from_pypi
 from app.manifests import normalize_distribution_name, package_names_from_manifest
 from app.rate_limit import limiter
@@ -61,13 +62,17 @@ def _validate_package_name(package_name: str) -> str:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     initialize_db()
-    if os.getenv("SCHEDULER_ENABLED", "true").strip().lower() != "false":
+    # A serverless instance is frozen between requests, so it cannot keep a schedule.
+    if not config.serverless() and os.getenv("SCHEDULER_ENABLED", "true").strip().lower() != "false":
         scheduler.start(package_report)
     try:
         yield
     finally:
         scheduler.stop()
 
+
+if config.serverless():
+    initialize_db()  # do not depend on the host running startup hooks
 
 app = FastAPI(title="Package Health Radar", version="0.1.0", lifespan=lifespan)
 app.add_middleware(BodyLimit)
@@ -78,10 +83,18 @@ app.include_router(auth_router)
 @app.exception_handler(quota.QuotaExceeded)
 def quota_exceeded(_: Request, exc: quota.QuotaExceeded) -> JSONResponse:
     return JSONResponse(
-        {"detail": exc.detail, "limit": exc.limit, "reset_at": exc.reset_at},
+        {"detail": exc.detail, "code": exc.code, "limit": exc.limit, "reset_at": exc.reset_at},
         status_code=429,
         headers=exc.headers,
     )
+@app.exception_handler(CodedError)
+def coded_error(_: Request, exc: CodedError) -> JSONResponse:
+    body = {"detail": exc.detail, "code": exc.code}
+    if exc.retry_after:
+        body["retry_after"] = exc.retry_after
+    return JSONResponse(body, status_code=exc.status_code, headers=exc.headers)
+
+
 @app.exception_handler(github.GitHubRateLimited)
 def github_rate_limited(_: Request, exc: github.GitHubRateLimited) -> JSONResponse:
     return JSONResponse(
@@ -197,14 +210,16 @@ def package_latest_report(package_name: str) -> dict[str, Any]:
 def _resolve_package(package_name: str) -> tuple[dict[str, Any], str]:
     """PyPI metadata and its GitHub repository. The caller never supplies a repository."""
     encoded = urllib.parse.quote(package_name, safe="")
-    pypi = fetch_json(f"https://pypi.org/pypi/{encoded}/json")
+    try:
+        pypi = fetch_json(f"https://pypi.org/pypi/{encoded}/json")
+    except HTTPException as exc:
+        if exc.status_code != 404:
+            raise
+        raise CodedError(404, "invalid_package", f"PyPI has no package called {package_name}.") from exc
     repo = github_repo_from_pypi(pypi.get("info", {}), package_name)
     # The link is publisher-written text, so it must look like exactly owner/name.
     if not repo or not REPOSITORY_RE.fullmatch(repo) or {".", ".."} & set(repo.split("/")):
-        raise HTTPException(
-            status_code=422,
-            detail="PyPI has no GitHub repository link for this package yet.",
-        )
+        raise CodedError(422, "invalid_package", "PyPI has no GitHub repository link for this package yet.")
     return pypi, repo
 
 
@@ -231,6 +246,10 @@ def _visitor_errors(principal: Any):
         yield
     except github.GitHubRateLimited:
         raise  # says only when to retry, so it is safe to show
+    except CodedError as exc:
+        if principal.is_owner:
+            raise
+        raise CodedError(exc.status_code, exc.code, f"{exc.public_detail} It still counted toward today's limit.", retry_after=exc.retry_after) from exc
     except HTTPException as exc:
         if principal.is_owner or exc.status_code < 500:
             raise
@@ -372,7 +391,9 @@ def package_discussion_analysis(package_name: str, request: Request) -> dict[str
             if principal.is_owner else "AI investigations are not available right now.",
         )
     # The lock comes first, so a refused request costs no quota and makes no external call.
-    with limiter.investigation():
+    if config.serverless() and not os.getenv("GITHUB_TOKEN"):
+        raise HTTPException(status_code=503, detail="AI investigations are not available right now.")
+    with limiter.investigation(), quota.investigation_slot():
         with _admitted(request, quota.AI, package_name) as (pypi, repo):
             with _visitor_errors(principal), github.response_cache():
                 return _investigate(package_name, pypi, repo, save=principal.is_owner)

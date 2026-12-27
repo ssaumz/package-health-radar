@@ -17,18 +17,24 @@ export const AUTH_EXPIRED_EVENT = 'radar:auth-expired';
 /** A free host takes about a minute to wake; an investigation can take two. */
 export const READ_TIMEOUT_MS = 75_000;
 export const WRITE_TIMEOUT_MS = 150_000;
+/** Longer than the server's own limit, so its explanation arrives first. */
+export const INVESTIGATION_TIMEOUT_MS = 310_000;
+export const TIMED_OUT = 'The investigation ran out of time. Try again.';
 export const UNREACHABLE =
-  'The live server is not responding. It may be waking up, which takes about a minute on free hosting. Try again.';
+  'The live server is not responding. Try again in a moment.';
 let csrfToken = '';
 
 export class ApiError extends Error {
   readonly status: number;
   readonly code?: string;
+  /** When the caller's own allowance resets, as the server reported it. */
+  readonly resetAt?: string;
 
-  constructor(message: string, status: number, code?: string) {
+  constructor(message: string, status: number, code?: string, resetAt?: string) {
     super(message);
     this.status = status;
     this.code = code;
+    this.resetAt = resetAt;
   }
 }
 
@@ -43,15 +49,21 @@ export function createRequest(settings: AppConfig) {
 
     const headers = new Headers(init?.headers);
     if (csrfToken && method !== 'GET') headers.set('X-CSRF-Token', csrfToken);
+    const investigation = method === 'POST' && path.endsWith('/discussions');
     let response: Response;
     let body: unknown = null;
     try {
       response = await fetch(`${settings.apiBase}${path}`, {
         ...init,
         headers,
-        signal: AbortSignal.timeout(method === 'GET' ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS),
+        signal: AbortSignal.timeout(
+          method === 'GET' ? READ_TIMEOUT_MS : investigation ? INVESTIGATION_TIMEOUT_MS : WRITE_TIMEOUT_MS,
+        ),
       });
-    } catch {
+    } catch (issue) {
+      if (investigation && (issue as Error)?.name === 'TimeoutError') {
+        throw new ApiError(TIMED_OUT, 0, 'investigation_timeout');
+      }
       throw new ApiError(UNREACHABLE, 0);
     }
     try {
@@ -61,11 +73,16 @@ export function createRequest(settings: AppConfig) {
     }
     if (!response.ok) {
       if (response.status === 401 && path !== '/api/auth/login') window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
-      if (!body || typeof body !== 'object') throw new ApiError(UNREACHABLE, response.status);
+      if (!body || typeof body !== 'object') {
+        // A host that cuts a function off answers 504 with a page of its own.
+        if (investigation && response.status === 504) throw new ApiError(TIMED_OUT, 504, 'investigation_timeout');
+        throw new ApiError(UNREACHABLE, response.status);
+      }
       const detail =
         'detail' in body && typeof body.detail === 'string' ? body.detail : `Request failed (${response.status})`;
       const code = 'code' in body ? String(body.code) : undefined;
-      throw new ApiError(detail, response.status, code);
+      const resetAt = 'reset_at' in body ? String(body.reset_at) : undefined;
+      throw new ApiError(detail, response.status, code, resetAt);
     }
     if (body === null) throw new ApiError(UNREACHABLE, response.status);
     return body as T;

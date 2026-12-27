@@ -15,7 +15,9 @@ export function UtilityBar({
   onRefresh,
   onSignIn,
   onSignOut,
+  showSignIn,
 }: {
+  showSignIn: boolean;
   config: AppConfig;
   status: AppStatus | null;
   offline: boolean;
@@ -75,7 +77,7 @@ export function UtilityBar({
           {demo
             ? 'Every package here is fictional, and no real package checks are performed.'
             : config.isStatic
-              ? 'Checks run when you ask for them. Free hosting does not monitor continuously.'
+              ? 'Real packages. Checks and AI investigations use a limited, shared free allowance.'
               : 'Real packages, from your own server.'}
         </span>
         {demo && config.liveAvailable && (
@@ -109,7 +111,7 @@ export function UtilityBar({
             {!demo && (
               <ul>
                 {item(loading ? 'Refreshing…' : config.isStatic ? 'Refresh data' : 'Sync local data', onRefresh, loading)}
-                {isOwner ? item('Sign out', onSignOut) : item('Owner sign in', onSignIn)}
+                {isOwner ? item('Sign out', onSignOut) : showSignIn && item('Owner sign in', onSignIn)}
               </ul>
             )}
             {!demo && (
