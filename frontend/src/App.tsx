@@ -1,17 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Activity,
-  Database,
-  ExternalLink,
-  FolderKanban,
-  Github,
-  LayoutGrid,
-  Menu,
-  Plus,
-  RefreshCw,
-  ShieldCheck,
-  X,
-} from 'lucide-react';
+import { ArrowUpRight, Database, FolderKanban, LayoutGrid, Menu, Plus, RefreshCw, X } from 'lucide-react';
 import {
   addTrackedPackage,
   deleteProject,
@@ -24,6 +12,7 @@ import {
   getTracked,
   removeTrackedPackage,
 } from './api';
+import { BatchProgress, type BatchState } from './components/BatchProgress';
 import { ImportModal } from './components/ImportModal';
 import { OverviewView, type PortfolioRow } from './components/OverviewView';
 import { PackageDrawer } from './components/PackageDrawer';
@@ -43,6 +32,22 @@ import type {
 
 type View = 'overview' | 'projects' | 'research';
 
+function Brand({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="brand" onClick={onClick}>
+      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+        <rect width="32" height="32" rx="8" fill="var(--elevated)" />
+        <g fill="none" strokeWidth="2.5" strokeLinecap="round">
+          <path d="M7 23A16 16 0 0 1 23 7" stroke="var(--blue)" />
+          <path d="M13 23a10 10 0 0 1 10-10" stroke="var(--blue-bright)" />
+        </g>
+        <circle cx="22" cy="22" r="3.5" fill="var(--blue-icy)" />
+      </svg>
+      Package Health Radar
+    </button>
+  );
+}
+
 export default function App() {
   const [view, setView] = useState<View>('overview');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -53,6 +58,9 @@ export default function App() {
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [dataset, setDataset] = useState<DatasetSummary | null>(null);
   const [research, setResearch] = useState<ResearchSummary | null>(null);
+
+  const [researchLoading, setResearchLoading] = useState(true);
+  const [researchError, setResearchError] = useState('');
 
   const [loading, setLoading] = useState(true);
   const [globalError, setGlobalError] = useState('');
@@ -66,12 +74,7 @@ export default function App() {
   const [checkingName, setCheckingName] = useState<string | null>(null);
   const [showImport, setShowImport] = useState(false);
 
-  const [batchState, setBatchState] = useState<{
-    active: boolean;
-    done: number;
-    total: number;
-    current: string;
-  } | null>(null);
+  const [batchState, setBatchState] = useState<BatchState | null>(null);
   const cancelBatchRef = useRef(false);
 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -98,20 +101,26 @@ export default function App() {
       setProjects(projectsRes.projects);
       setUnassigned(projectsRes.unassigned_packages);
       setStatus(statusRes);
+      return true;
     } catch (issue) {
       setGlobalError(issue instanceof Error ? issue.message : 'Could not connect to local API.');
+      return false;
     } finally {
       setLoading(false);
     }
   }, []);
 
   const refreshResearch = useCallback(async () => {
+    setResearchLoading(true);
+    setResearchError('');
     try {
       const [ds, rs] = await Promise.all([getDatasetSummary(), getResearchSummary()]);
       setDataset(ds);
       setResearch(rs);
-    } catch {
-      // Non-critical background research stats
+    } catch (issue) {
+      setResearchError(issue instanceof Error ? issue.message : 'Could not load research data.');
+    } finally {
+      setResearchLoading(false);
     }
   }, []);
 
@@ -139,11 +148,6 @@ export default function App() {
 
   const trackedSet = useMemo(
     () => new Set(tracked.map((item) => item.package_name.toLowerCase())),
-    [tracked],
-  );
-
-  const highRiskCount = useMemo(
-    () => tracked.filter((item) => (item.score ?? -1) >= 60).length,
     [tracked],
   );
 
@@ -321,124 +325,104 @@ export default function App() {
     [projectFilterLink, refreshCore, pushToast],
   );
 
+  async function syncLocalData() {
+    void refreshResearch();
+    if (await refreshCore()) pushToast('info', 'Local data refreshed.');
+  }
+
+  const apiState = globalError ? 'offline' : status ? 'connected' : 'connecting';
+
   function switchView(next: View) {
     setView(next);
     setMenuOpen(false);
     if (next === 'research') void refreshResearch();
   }
 
+  const navItem = (key: View, label: string, icon: React.ReactNode, count?: number) => (
+    <button
+      type="button"
+      className="nav-item"
+      aria-current={view === key ? 'page' : undefined}
+      onClick={() => switchView(key)}
+    >
+      {icon}
+      {label}
+      {count !== undefined && <span className="nav-count">{count}</span>}
+    </button>
+  );
+
   return (
     <div className="app-shell">
       <div className="mobile-topbar">
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, fontWeight: 800, fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
-          <span className="brand-mark" style={{ width: 28, height: 28, borderRadius: 8 }}>
-            <Activity size={16} />
-          </span>
-          package<span style={{ color: 'var(--mint)' }}>radar</span>
-        </span>
-        <button className="mobile-menu-btn" onClick={() => setMenuOpen((v) => !v)} aria-label="Toggle navigation">
-          {menuOpen ? <X size={18} /> : <Menu size={18} />}
+        <Brand onClick={() => switchView('overview')} />
+        <button
+          type="button"
+          className="btn btn-icon"
+          onClick={() => setMenuOpen((v) => !v)}
+          aria-label="Toggle navigation"
+          aria-expanded={menuOpen}
+        >
+          {menuOpen ? <X size={16} /> : <Menu size={16} />}
         </button>
       </div>
 
-      <div className={`mobile-backdrop ${menuOpen ? 'open' : ''}`} onClick={() => setMenuOpen(false)} />
+      {menuOpen && <div className="mobile-backdrop" onClick={() => setMenuOpen(false)} />}
 
       <aside className={`sidebar ${menuOpen ? 'open' : ''}`}>
-        <button className="brand" onClick={() => switchView('overview')}>
-          <span className="brand-mark">
-            <Activity size={19} />
-          </span>
-          <span>
-            <span className="brand-name">
-              package<span>radar</span>
-            </span>
-            <span className="brand-sub">HEALTH INTELLIGENCE</span>
-          </span>
-        </button>
+        <Brand onClick={() => switchView('overview')} />
 
-        <div className="nav-label">Workspace</div>
-        <button
-          type="button"
-          className={`nav-item ${view === 'overview' ? 'active' : ''}`}
-          onClick={() => switchView('overview')}
-        >
-          <LayoutGrid size={17} />
-          Portfolio overview
-          {highRiskCount > 0 ? (
-            <span className="nav-badge danger">{highRiskCount}</span>
-          ) : (
-            <span className="nav-badge">{tracked.length}</span>
-          )}
-        </button>
+        <nav aria-label="Main">
+          {navItem('overview', 'Overview', <LayoutGrid size={16} />, status ? tracked.length : undefined)}
+          {navItem('projects', 'Projects', <FolderKanban size={16} />, status ? projects.length : undefined)}
+          {navItem('research', 'Research & data', <Database size={16} />)}
+        </nav>
 
-        <button
-          type="button"
-          className={`nav-item ${view === 'projects' ? 'active' : ''}`}
-          onClick={() => switchView('projects')}
-        >
-          <FolderKanban size={17} />
-          Projects
-          <span className="nav-badge">{projects.length}</span>
-        </button>
+        <div className="nav-secondary">
+          <button
+            type="button"
+            className="nav-item"
+            onClick={() => {
+              setMenuOpen(false);
+              setShowImport(true);
+            }}
+          >
+            <Plus size={16} /> Import manifest
+          </button>
+          <button type="button" className="nav-item" disabled={loading} onClick={() => void syncLocalData()}>
+            <RefreshCw size={16} className={loading ? 'spin' : ''} /> Sync local data
+          </button>
+        </div>
 
-        <button
-          type="button"
-          className={`nav-item ${view === 'research' ? 'active' : ''}`}
-          onClick={() => switchView('research')}
-        >
-          <Database size={17} />
-          Research &amp; data
-        </button>
-
-        <button type="button" className="sidebar-cta" onClick={() => { setMenuOpen(false); setShowImport(true); }}>
-          <Plus size={15} /> Import manifest
-        </button>
-
-        <div className="nav-label" style={{ marginTop: 12 }}>System</div>
-        <button
-          type="button"
-          className="nav-item"
-          onClick={() => {
-            void refreshCore();
-            void refreshResearch();
-            pushToast('info', 'Refreshed local snapshots and status.');
-          }}
-        >
-          <RefreshCw size={16} className={loading ? 'spin' : ''} />
-          Sync local data
-        </button>
-        <a className="nav-item" href="/classic">
-          <ShieldCheck size={16} />
-          Classic view
-          <ExternalLink size={12} style={{ marginLeft: 'auto', opacity: 0.6 }} />
-        </a>
-
-        <div className="sidebar-status">
-          <div className="status-row">
-            <span>Local API</span>
-            <span className="status-pill">
-              <span className={`dot ${status ? 'ok' : 'off'}`} />
-              {status ? 'Connected' : 'Offline'}
-            </span>
-          </div>
-          <div className="status-row">
-            <span>GitHub token</span>
-            <span className="status-pill">
-              <span className={`dot ${status?.github_token_configured ? 'ok' : 'warn'}`} />
-              {status?.github_token_configured ? 'Ready' : 'Unset'}
-            </span>
-          </div>
-          <div className="status-row">
-            <span>AI agent</span>
-            <span className="status-pill">
-              <span className={`dot ${status?.llm_configured ? 'ok' : 'warn'}`} />
-              {status?.llm_configured ? status.llm_provider : 'Not set'}
-            </span>
-          </div>
-          <div className="sidebar-links">
-            <span>{status?.snapshot_count ?? 0} snapshots</span>
+        <div className="system-status">
+          <h2>System</h2>
+          <dl>
+            <div>
+              <dt>Local API</dt>
+              <dd className={apiState === 'connected' ? 'ok' : apiState === 'offline' ? 'bad' : ''}>
+                {apiState === 'connected' ? 'Connected' : apiState === 'offline' ? 'Offline' : 'Connecting'}
+              </dd>
+            </div>
+            <div>
+              <dt>GitHub token</dt>
+              <dd className={status ? (status.github_token_configured ? 'ok' : 'warn') : ''}>
+                {status ? (status.github_token_configured ? 'Set' : 'Not set') : 'Unknown'}
+              </dd>
+            </div>
+            <div>
+              <dt>AI provider</dt>
+              <dd className={status ? (status.llm_configured ? 'ok' : 'warn') : ''}>
+                {status ? (status.llm_configured ? status.llm_provider : 'Not set') : 'Unknown'}
+              </dd>
+            </div>
+            <div>
+              <dt>Snapshots</dt>
+              <dd className="plain">{status?.snapshot_count ?? '—'}</dd>
+            </div>
+          </dl>
+          <div className="system-links">
+            <a href="/classic">Classic view</a>
             <a href="https://github.com/ssaumz/package-health-radar" target="_blank" rel="noreferrer">
-              <Github size={13} /> Source
+              Source <ArrowUpRight size={12} aria-hidden="true" />
             </a>
           </div>
         </div>
@@ -446,12 +430,23 @@ export default function App() {
 
       <main className="main-content">
         {globalError && (
-          <div className="alert-banner">
-            {globalError}
-            <button className="btn btn-sm" style={{ marginLeft: 'auto' }} onClick={() => void refreshCore()}>
+          <div className="alert-banner" role="alert">
+            <span>
+              <strong>Could not load local data.</strong> {globalError}
+            </span>
+            <button className="btn btn-sm" onClick={() => void refreshCore()}>
               Retry
             </button>
           </div>
+        )}
+
+        {batchState?.active && (
+          <BatchProgress
+            batch={batchState}
+            onCancel={() => {
+              cancelBatchRef.current = true;
+            }}
+          />
         )}
 
         {view === 'overview' && (
@@ -459,6 +454,7 @@ export default function App() {
             rows={portfolioRows}
             projects={projects}
             loading={loading}
+            failed={Boolean(globalError)}
             checkingName={checkingName}
             batchState={batchState}
             initialProjectFilter={projectFilterLink}
@@ -468,9 +464,6 @@ export default function App() {
             onRecheckPackage={recheckPackage}
             onRemovePackage={handleRemovePackage}
             onCheckBatch={handleCheckBatch}
-            onCancelBatch={() => {
-              cancelBatchRef.current = true;
-            }}
             onOpenImport={() => setShowImport(true)}
           />
         )}
@@ -479,6 +472,8 @@ export default function App() {
           <ProjectsView
             projects={projects}
             unassigned={unassigned}
+            loading={loading}
+            failed={Boolean(globalError)}
             onOpenImport={() => setShowImport(true)}
             onOpenPackage={(name) => void openPackage(name)}
             onFilterInOverview={(projectName) => {
@@ -492,15 +487,18 @@ export default function App() {
         )}
 
         {view === 'research' && (
-          <ResearchView dataset={dataset} research={research} loading={loading && !dataset} />
+          <ResearchView
+            dataset={dataset}
+            research={research}
+            loading={researchLoading}
+            error={researchError}
+            onRetry={() => void refreshResearch()}
+          />
         )}
 
         <footer className="page-footer">
-          <span>Package Health Radar · Evidence-first maintenance monitoring</span>
-          <span>
-            Heuristic indicator, not a probability of abandonment ·{' '}
-            <a href="/classic" style={{ color: 'var(--accent)', textDecoration: 'none' }}>Classic page</a>
-          </span>
+          Scores are a transparent heuristic, not a probability of abandonment. Review the linked evidence before
+          making a dependency decision.
         </footer>
       </main>
 

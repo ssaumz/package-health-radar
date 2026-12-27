@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
-import { CheckCircle2, FileCode2, Upload, X } from 'lucide-react';
+import { FileCode2, Upload, X } from 'lucide-react';
 import { importManifest } from '../api';
 import type { ImportManifestResult } from '../types';
+import { useDialog } from '../useDialog';
 
 export function ImportModal({
   onClose,
@@ -10,6 +11,7 @@ export function ImportModal({
   onClose: () => void;
   onImported: (result: ImportManifestResult, checkNow: boolean) => void;
 }) {
+  const dialogRef = useDialog<HTMLElement>(onClose);
   const fileRef = useRef<HTMLInputElement>(null);
   const [projectName, setProjectName] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -59,35 +61,32 @@ export function ImportModal({
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <section className="modal-card" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="import-title">
-        <div className="modal-head">
+      <section
+        ref={dialogRef}
+        tabIndex={-1}
+        className="modal"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="import-title"
+      >
+        <header>
           <div>
             <h2 id="import-title">Import project dependencies</h2>
-            <p>Group packages from <code>requirements.txt</code> or <code>pyproject.toml</code> without installing anything.</p>
+            <p>Adds the packages in a manifest to your watchlist. Nothing gets installed.</p>
           </div>
-          <button className="btn btn-icon" onClick={onClose} aria-label="Close modal">
+          <button type="button" className="btn btn-icon btn-ghost" onClick={onClose} aria-label="Close">
             <X size={16} />
           </button>
-        </div>
+        </header>
 
         <form onSubmit={(e) => void handleSubmit(e)}>
           <div className="form-field">
-            <label htmlFor="import-project-name">Project name</label>
-            <input
-              id="import-project-name"
-              className="text-input"
-              placeholder="e.g. Billing API, Internal CLI"
-              value={projectName}
-              onChange={(e) => setProjectName(e.target.value)}
-              maxLength={100}
-              required
-            />
-          </div>
-
-          <div className="form-field">
-            <label>Manifest file (.txt or .toml)</label>
-            <div
+            <span id="manifest-label">Manifest file</span>
+            <button
+              type="button"
               className={`dropzone ${dragging ? 'dragging' : ''}`}
+              aria-describedby="manifest-label"
               onClick={() => fileRef.current?.click()}
               onDragOver={(e) => {
                 e.preventDefault();
@@ -100,50 +99,55 @@ export function ImportModal({
                 pickFile(e.dataTransfer.files?.[0] ?? null);
               }}
             >
-              <input
-                ref={fileRef}
-                type="file"
-                accept=".txt,.toml"
-                hidden
-                onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
-              />
-              {file ? (
-                <>
-                  <FileCode2 size={24} color="var(--accent)" style={{ margin: '0 auto' }} />
-                  <strong>{file.name}</strong>
-                  <span>{(file.size / 1024).toFixed(1)} KB · Click to replace</span>
-                </>
-              ) : (
-                <>
-                  <Upload size={24} color="var(--muted)" style={{ margin: '0 auto' }} />
-                  <strong>Drop manifest here or click to browse</strong>
-                  <span>Supports PEP 621, Poetry, dependency-groups, and requirements.txt</span>
-                </>
-              )}
-            </div>
+              {file ? <FileCode2 size={20} aria-hidden="true" /> : <Upload size={20} aria-hidden="true" />}
+              <strong className={file ? 'mono' : ''}>{file ? file.name : 'Drop a file here or browse'}</strong>
+              <span>
+                {file
+                  ? `${(file.size / 1024).toFixed(1)} KB. Click to replace.`
+                  : 'requirements.txt or pyproject.toml (PEP 621, Poetry, dependency-groups)'}
+              </span>
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".txt,.toml"
+              hidden
+              onChange={(e) => pickFile(e.target.files?.[0] ?? null)}
+            />
           </div>
 
-          <label className="quick-check-toggle" style={{ marginBottom: 16 }}>
+          <div className="form-field">
+            <label htmlFor="import-project-name">Project name</label>
+            <input
+              id="import-project-name"
+              className="text-input"
+              placeholder="e.g. Billing API"
+              value={projectName}
+              onChange={(e) => setProjectName(e.target.value)}
+              maxLength={100}
+              required
+            />
+          </div>
+
+          <label className="checkbox">
             <input type="checkbox" checked={checkNow} onChange={(e) => setCheckNow(e.target.checked)} />
-            Check newly added packages live right after importing
+            Check newly added packages right after importing
           </label>
 
-          {error && <div className="alert-banner">{error}</div>}
+          {error && (
+            <div className="alert-banner" role="alert">
+              {error}
+            </div>
+          )}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <footer>
             <button type="button" className="btn" onClick={onClose}>
               Cancel
             </button>
             <button type="submit" className="btn btn-primary" disabled={submitting}>
-              {submitting ? (
-                'Importing…'
-              ) : (
-                <>
-                  <CheckCircle2 size={15} /> Import dependencies
-                </>
-              )}
+              {submitting ? 'Importing…' : 'Import dependencies'}
             </button>
-          </div>
+          </footer>
         </form>
       </section>
     </div>

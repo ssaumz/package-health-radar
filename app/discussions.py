@@ -166,7 +166,8 @@ def validate_findings(
             continue
         quote_value = finding.get("quote", "")
         quote = quote_value.strip() if isinstance(quote_value, str) else ""
-        if not quote or quote not in source["text"]:
+        versions = source.get("versions") or [source["text"]]
+        if not quote or not any(quote in version for version in versions):
             audit["unsupported_quote"] += 1
             continue
         audit["verified_raw_findings"] += 1
