@@ -54,7 +54,7 @@ const STEPS: TourStep[] = [
     view: 'overview',
     target: 'help',
     title: 'Now have a look around',
-    body: 'Open any package and follow its sources. This menu has Take the tour if you want to see it again.',
+    body: 'Choose Check real packages at the top for actual results. This menu has Take the tour if you want to see it again.',
   },
 ];
 

@@ -209,7 +209,7 @@ export function PackageSearch({
 
       {recent.length > 0 && (
         <div className="recent">
-          <h2>Checked in this visit</h2>
+          <h2>Recently checked in this tab</h2>
           <ul>
             {recent.map((report) => (
               <li key={report.name}>

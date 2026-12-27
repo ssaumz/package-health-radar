@@ -42,6 +42,7 @@ import {
   type View,
 } from './route';
 import { GuidedTour } from './tour/GuidedTour';
+import { saveCheck } from './sessionStore';
 import { useReport } from './useReport';
 import { scoreLabel } from './utils';
 import { markTourDone, takeTourRequest, tourSteps } from './tour/tour';
@@ -158,7 +159,7 @@ export default function App({ view, active, link }: { view: View; active: boolea
   const checksLeft = session?.quota?.check.remaining ?? 0;
   const canCheck = isOwner || Boolean(session?.demo);
   const checkNote = session?.quota
-    ? `${checksLeft} of ${session.quota.check.limit} live checks left today${isOwner ? '' : '. Results are not saved'}.`
+    ? `${checksLeft} of ${session.quota.check.limit} live checks left today${isOwner ? '' : '. Results are kept only in this tab'}.`
     : '';
 
   useEffect(() => {
@@ -204,6 +205,7 @@ export default function App({ view, active, link }: { view: View; active: boolea
       try {
         const live = await getReport(name);
         remember(live);
+        if (!isOwner) saveCheck(live);
         update(name, { report: live, missing: false });
         await refreshCore();
         pushToast('success', `Checked ${live.name}: ${live.score} of 100, ${scoreLabel(live.score).toLowerCase()}.`);
@@ -217,7 +219,7 @@ export default function App({ view, active, link }: { view: View; active: boolea
         void refreshSession();
       }
     },
-    [update, remember, refreshCore, pushToast, refreshSession],
+    [update, remember, isOwner, refreshCore, pushToast, refreshSession],
   );
 
   const showReport = useCallback(
@@ -238,6 +240,7 @@ export default function App({ view, active, link }: { view: View; active: boolea
       try {
         const live = await getReport(name);
         remember(live);
+        if (!isOwner) saveCheck(live);
         showReport(live);
         if (track) {
           await addTrackedPackage(live.name).catch((issue: unknown) =>

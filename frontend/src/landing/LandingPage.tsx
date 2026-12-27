@@ -152,11 +152,19 @@ export function LandingPage() {
             <button type="button" className="btn btn-primary btn-large" onClick={openDemo}>
               Explore the demo
             </button>
-            <a className="btn btn-large" href="#how-it-works">
-              How it works
-            </a>
+            {config.liveAvailable ? (
+              <button type="button" className="btn btn-large btn-outline" onClick={openLive}>
+                Check real packages
+              </button>
+            ) : (
+              <a className="btn btn-large" href="#how-it-works">
+                How it works
+              </a>
+            )}
           </div>
-          <p className="muted small">No sign-up or API key. The demo runs on fictional sample packages.</p>
+          <p className="muted small">
+            No sign-up or API key. The demo uses fictional sample packages; real checks read PyPI and GitHub.
+          </p>
           <figure>
             <Picture className="preview-screen">
               <div className="preview-nav">

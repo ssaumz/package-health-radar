@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app.discussions import validate_findings  # noqa: E402
+from app.report import build_report  # noqa: E402
 from app.safeguards import decide_recommendation, neutral_headlines  # noqa: E402
 from app.scoring import calculate_risk_score, package_alert  # noqa: E402
 from app.summary import build_summary  # noqa: E402
@@ -67,6 +68,11 @@ DISCUSSIONS = [
     ("demo-http-client", 88, "Timeout handling on slow networks", "MEMBER",
      "Thanks for the report. A fix is merged and will ship in the next release.", None),
 ]
+
+EXPLANATIONS = {
+    "demo-legacy-sdk": "A user asks whether the software development kit (SDK) is still supported, and the reply points to a replacement.",
+    "demo-cli-kit": "A user asks about plans for future releases because none has appeared for a while.",
+}
 
 
 def repository(name: str) -> str:
@@ -173,7 +179,8 @@ def build() -> dict:
             "thread": {"title": title, "body": "", "author_association": "NONE",
                        "comments": [("sample-user", role, text)]},
         }
-        raw = [{"summary": "", "quote": quote, "source_id": discussion["id"], "confidence": "high"}] if quote else []
+        raw = [{"summary": "", "quote": quote, "source_id": discussion["id"], "confidence": "high",
+                "explanation": EXPLANATIONS[name]}] if quote else []
         findings, audit = validate_findings([discussion], raw)
         pages[name][f"issue-{number}"] = {
             "title": title, "summary": f"Issue #{number}", "items": [],
@@ -183,12 +190,14 @@ def build() -> dict:
         findings = neutral_headlines(findings, [discussion], repo)
         archived = PACKAGES[name][1][-1][0]
         proposed = "review_alternatives" if archived else "keep_watching" if quote else "no_clear_concern"
+        recommendation = decide_recommendation(
+            proposed, archived=archived, classifiers=[STABLE], findings=findings,
+            discussions=[discussion], repo=repo)
         investigations[name] = [{
             "id": number, "repository": repository(name), "discussions_reviewed": 1, "findings": findings,
             "assessment": f"SAMPLE investigation. {assessment}",
-            "recommendation": decide_recommendation(
-                proposed, archived=archived, classifiers=[STABLE], findings=findings,
-                discussions=[discussion], repo=repo),
+            "recommendation": recommendation,
+            "report": build_report(findings, 1, recommendation),
             "tool_trace": [], "provider": None, "model": None, "latency_ms": None, "checked_at": iso(0),
         }]
 

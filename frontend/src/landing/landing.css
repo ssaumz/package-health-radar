@@ -12,6 +12,7 @@
 .hero > h1 { max-width: 24ch; font-size: 64px; line-height: 1.04; letter-spacing: -0.034em; }
 .hero > p { max-width: 46ch; margin-top: var(--s4); color: var(--text-2); font-size: 20px; line-height: 1.45; }
 .hero > p.small { max-width: none; margin: 0; color: var(--muted); font-size: var(--t-sm); }
+.hero-actions .btn-outline { border-color: var(--accent); color: var(--accent-deep); font-weight: 600; }
 .hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s3); margin: var(--s5) 0 var(--s4); }
 .hero > figure { width: min(1240px, 100%); margin-top: 44px; }
 .hero > figure > figcaption { padding: var(--s4) 0 var(--s7); color: var(--muted); font-size: var(--t-sm); }

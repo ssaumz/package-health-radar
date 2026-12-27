@@ -42,7 +42,8 @@ Keep three kinds of information separate:
 - REPOSITORY METADATA: everything from inspect_repository, and fields such as archived, dates, counts and updated_at. Never a finding.
 - INFERENCE: your own conclusion that nobody stated. Never a finding.
 
-Each finding has summary, quote, source_id and confidence (low, medium, high).
+Each finding has summary, quote, source_id, confidence (low, medium, high) and explanation.
+- explanation: one or two short sentences for a developer who has not read the thread, saying what it is about and explaining any technical term. Describe only the question or proposal: do not write that anything states, shows or indicates something, do not judge maintenance, name roles or use quotation marks. Deprecating one feature or parameter is a routine change, not a sign the project is unmaintained.
 - quote: one contiguous passage copied character for character from one discussion text. No paraphrasing, ellipses or joined fragments. Never quote "Comment by ...:" labels, JSON keys or values, or tool names.
 - source_id: the issue-N whose text contains the quote (the id in initial_discussions, or source_id in tool results). Never a tool name.
 - The passage itself must be about maintenance, support, deprecation, archiving or maintainer availability. If no discussion supports a claim, omit the finding. An empty findings list is a correct answer.

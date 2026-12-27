@@ -161,11 +161,63 @@ def headline(info: dict[str, Any], quote: str) -> str:
     return "Quoted discussion passage"
 
 
+_API_CHANGE = re.compile(r"\bdepr(?:ecat\w*)?\b|\bbreaking\b|\bremov(?:e|es|ed|al|ing)\b", re.IGNORECASE)
+_PEOPLE_WORDS = re.compile(r"\bmaintain(?:er|ed|s|ing)?\b|maintenance|abandon|unmaintained", re.IGNORECASE)
+# What a model explanation may not assert on its own.
+_VERDICT = re.compile(
+    r"abandon|unmaintained|(?:no longer|not|n't)(?: being| been)?(?: actively)? (?:maintained|supported|developed)|"
+    r"\bdead\b|\binactiv|end[- ]of[- ]life",
+    re.IGNORECASE,
+)
+# An explanation describes a topic. Saying what was stated or what it shows is the quote's job.
+_CLAIMS = re.compile(r"\b(?:states?|stated|says?|said|confirm\w*|indicat\w*|suggest\w*|shows?|proves?|explicitly)\b", re.IGNORECASE)
+_WHO = re.compile(r"\b(?:maintainers?|owners?)\b", re.IGNORECASE)
+MAX_EXPLANATION = 320
+
+
+def category(info: dict[str, Any], quote: str, title: str) -> str:
+    """What kind of thing a verified quote is, from fixed wording rules."""
+    if info["maintainer_concern"] or info["concern"]:
+        return "concern"
+    text = f"{title}\n{quote}"
+    if _API_CHANGE.search(text) and not _PEOPLE_WORDS.search(quote):
+        return "api_change"
+    if info["question"] or _PEOPLE_WORDS.search(quote):
+        return "question"
+    return "discussion"
+
+
+def safe_explanation(text: Any, info: dict[str, Any]) -> str:
+    """The model's plain-English gloss, or nothing if it judges, attributes or quotes."""
+    if not isinstance(text, str):
+        return ""
+    cleaned = " ".join(text.split())
+    if not cleaned or len(cleaned) > MAX_EXPLANATION or re.search(r'["“”]', cleaned):
+        return ""
+    if not (info["maintainer_concern"] or info["concern"]) and _VERDICT.search(cleaned):
+        return ""
+    if _CLAIMS.search(cleaned) or (info["role"] != "maintainer" and _WHO.search(cleaned)):
+        return ""
+    return cleaned
+
+
 def neutral_headlines(
     findings: list[dict[str, Any]], discussions: list[dict[str, Any]], repo: str
 ) -> list[dict[str, Any]]:
     """Replace every model-written headline. `findings` must already be verified."""
-    return [{**f, "summary": headline(classify(f, discussions, repo), f["quote"])} for f in findings]
+    result = []
+    for finding in findings:
+        info = classify(finding, discussions, repo)
+        labelled = {
+            **finding,
+            "summary": headline(info, finding["quote"]),
+            "category": category(info, finding["quote"], finding.get("source_title", "")),
+        }
+        explanation = safe_explanation(labelled.pop("explanation", None), info)
+        if explanation:
+            labelled["explanation"] = explanation
+        result.append(labelled)
+    return result
 
 
 def decide_recommendation(

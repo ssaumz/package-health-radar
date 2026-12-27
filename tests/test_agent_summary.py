@@ -140,7 +140,7 @@ def test_endpoint_returns_and_saves_the_safe_summary_with_the_same_contract(tmp_
     body = client.post("/api/package/demo/discussions").json()
     assert set(body) == {
         "repository", "discussions_reviewed", "findings", "assessment", "recommendation", "tool_trace",
-        "evidence_validation", "provider", "model", "latency_ms", "checked_at", "note",
+        "evidence_validation", "provider", "model", "latency_ms", "checked_at", "note", "report",
     }
     assert body["assessment"] == NO_EVIDENCE
     assert body["recommendation"] == "keep_watching"

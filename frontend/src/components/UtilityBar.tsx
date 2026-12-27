@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { switchMode, type AppConfig } from '../mode';
+import { ModeSwitch } from './ModeSwitch';
 import { LANDING_HASH } from '../route';
 import type { AppStatus } from '../types';
 
@@ -71,21 +72,7 @@ export function UtilityBar({
 
   return (
     <div className="utility">
-      <p className={`mode-note ${config.mode}`} role="note">
-        <strong>{demo ? 'Demo · Sample data' : 'Live data'}</strong>
-        <span>
-          {demo
-            ? 'Every package here is fictional, and no real package checks are performed.'
-            : config.isStatic
-              ? 'Real packages. Checks and AI investigations use a limited, shared free allowance.'
-              : 'Real packages, from your own server.'}
-        </span>
-        {demo && config.liveAvailable && (
-          <button type="button" className="link" onClick={() => switchMode('live')}>
-            Check real packages
-          </button>
-        )}
-      </p>
+      <ModeSwitch />
 
       <div className="menu" ref={menuRef}>
         <button
@@ -137,6 +124,17 @@ export function UtilityBar({
           </div>
         )}
       </div>
+
+      <p className={`mode-note ${config.mode}`} role="note">
+        <strong>{demo ? 'Demo · Sample data' : 'Live data'}</strong>
+        <span>
+          {demo
+            ? 'Every package here is fictional. Switch to “Check real packages” for actual results.'
+            : config.isStatic
+              ? 'Real information from PyPI and GitHub, on a limited, shared free allowance.'
+              : 'Real packages, from your own server.'}
+        </span>
+      </p>
     </div>
   );
 }

@@ -50,8 +50,8 @@ flowchart LR
 - **Overview** — Names the packages that need review, a watchlist grouped by risk, a risk score distribution with clickable portfolio stats, risk/alert/project filters, sorting, score delta indicators (`+24` / `-8`), inline re-check/remove actions, and sequential batch checks with progress bar and cancel control.
 - **Slide-over Package Drawer** — Loads instantly from the latest saved snapshot (`GET /api/package/{name}/latest`) with a **Re-check live** action, Track/Untrack toggle, and three tabs:
   - **Signals & evidence** — How the score adds up (for example `40 + 20 = 60`), with the points each signal added. Reports saved before points were recorded show no sum until re-checked. Covers archive/inactive status, release age, commit activity, stale open PRs, and unanswered stale issues, each linked to PyPI and filtered GitHub views.
-  - **History** — Interactive SVG trend chart with hover tooltips, 60-point alert threshold line, and check history table.
-  - **AI investigation** — On-demand runs of the bounded tool-using agent (`POST /api/package/{name}/discussions`) showing recommendation badge, tool trace chips, verbatim-verified quotes with source links, and collapsible history of previous reviews.
+  - **History** — Trend chart and table of saved snapshots. Public visitors' checks are never saved on the server; they are listed for the current browser tab only.
+  - **AI investigation** — On-demand runs of the bounded tool-using agent (`POST /api/package/{name}/discussions`) showing a summary, what to do next, and each verified quote with why it may matter and a source link. The summary and recommendation are built by rules from verified quotes; the model adds only a filtered, labelled explanation of each thread. Agent steps are folded away.
 - **Project Groups** — Drag-and-drop import for `requirements.txt` and `pyproject.toml` (PEP 621, Poetry, `dependency-groups`) without installing packages. Shared dependencies keep a single watchlist entry; project cards display health distribution bars, average scores, one-click project checks, and safe group deletion.
 - **Research & Data Hub** — Surfaces the live watchlist training dataset (plus CSV download), historical backfill stats, Top PyPI cohort collection progress, and the real discussion benchmark confusion matrix.
 - **Daily Background Checks & Alerts** — While the backend is running, checks tracked packages once every 24 hours, raising alerts when scores hit `>= 60` or jump by `>= 20` points between checks.
@@ -167,7 +167,7 @@ Do not prefix any of these with `VITE_`: that would publish them in the browser.
 ### How the hosted version differs
 
 - **No owner sign-in, watchlist or projects.** They need lasting storage, so they are for self-hosted copies.
-- **Nothing is saved.** Reports and investigations stay in the visitor's browser tab until it is reloaded.
+- **Nothing is saved on the server.** A visitor's checks and investigations are kept in their browser tab (session storage) until it is closed.
 - **No daily background checks.**
 - An investigation has 240 seconds (`INVESTIGATION_TIMEOUT_SECONDS`); the function is limited to 300.
 - It reads repository issues and their comments, not pull request or GitHub Discussions text.

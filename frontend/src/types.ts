@@ -68,6 +68,10 @@ export type DiscussionFinding = {
   confidence: 'low' | 'medium' | 'high' | string;
   source_url: string;
   source_title: string;
+  /** Set by the server from fixed wording rules. */
+  category?: string;
+  /** The model's plain-English gloss, filtered by the server. Not verified. */
+  explanation?: string;
   sources?: { url: string; title: string }[];
 };
 
@@ -83,6 +87,8 @@ export type DiscussionAnalysis = {
   repository?: string;
   discussions_reviewed: number;
   findings: DiscussionFinding[];
+  /** Built by the server from verified findings only. */
+  report?: { headline: string; summary: string; action: string; reason: string };
   assessment?: string | null;
   recommendation?: 'keep_watching' | 'review_alternatives' | 'no_clear_concern' | string | null;
   tool_trace?: ToolTraceItem[];
