@@ -23,7 +23,9 @@ import { OverviewView, type PortfolioRow } from './components/OverviewView';
 import { PackageDrawer } from './components/PackageDrawer';
 import { ProjectsView } from './components/ProjectsView';
 import { ResearchView } from './components/ResearchView';
+import { ModeBanner } from './components/ModeBanner';
 import { ToastStack } from './components/Toast';
+import { config, switchMode } from './mode';
 import type {
   AppStatus,
   DatasetSummary,
@@ -406,9 +408,10 @@ export default function App() {
 
   async function syncLocalData() {
     void refreshResearch();
-    if (await refreshCore()) pushToast('info', 'Local data refreshed.');
+    if (await refreshCore()) pushToast('info', 'Data refreshed.');
   }
 
+  const demoMode = config.mode === 'demo';
   const apiState = globalError ? 'offline' : status ? 'connected' : 'connecting';
 
   function switchView(next: View) {
@@ -469,10 +472,10 @@ export default function App() {
               <Plus size={16} /> Import manifest
             </button>
           )}
-          <button type="button" className="nav-item" disabled={loading} onClick={() => void syncLocalData()}>
-            <RefreshCw size={16} className={loading ? 'spin' : ''} /> Sync local data
-          </button>
-          <button
+          {!demoMode && <button type="button" className="nav-item" disabled={loading} onClick={() => void syncLocalData()}>
+            <RefreshCw size={16} className={loading ? 'spin' : ''} /> {config.isStatic ? 'Refresh data' : 'Sync local data'}
+          </button>}
+          {!demoMode && <button
             type="button"
             className="nav-item"
             onClick={() => {
@@ -483,14 +486,26 @@ export default function App() {
           >
             {isOwner ? <LogOut size={16} /> : <LogIn size={16} />}
             {isOwner ? 'Sign out' : 'Owner sign in'}
-          </button>
+          </button>}
         </div>
 
         <div className="system-status">
           <h2>System</h2>
+          {demoMode ? (
+            <dl>
+              <div>
+                <dt>Data</dt>
+                <dd className="warn">Sample</dd>
+              </div>
+              <div>
+                <dt>Server</dt>
+                <dd className="plain">Not used</dd>
+              </div>
+            </dl>
+          ) : (
           <dl>
             <div>
-              <dt>Local API</dt>
+              <dt>{config.isStatic ? 'Live server' : 'Local API'}</dt>
               <dd className={apiState === 'connected' ? 'ok' : apiState === 'offline' ? 'bad' : ''}>
                 {apiState === 'connected' ? 'Connected' : apiState === 'offline' ? 'Offline' : 'Connecting'}
               </dd>
@@ -512,8 +527,9 @@ export default function App() {
               <dd className="plain">{status?.snapshot_count ?? '—'}</dd>
             </div>
           </dl>
+          )}
           <div className="system-links">
-            <a href="/classic">Classic view</a>
+            {!config.isStatic && !demoMode ? <a href="/classic">Classic view</a> : <span />}
             <a href="https://github.com/ssaumz/package-health-radar" target="_blank" rel="noreferrer">
               Source <ArrowUpRight size={12} aria-hidden="true" />
             </a>
@@ -522,15 +538,34 @@ export default function App() {
       </aside>
 
       <main className="main-content">
+        <ModeBanner mode={config.mode} liveAvailable={config.liveAvailable} />
         {globalError && (
           <div className="alert-banner" role="alert">
             <span>
-              <strong>Could not load local data.</strong> {globalError}
+              <strong>Could not load {config.isStatic ? 'live' : 'local'} data.</strong> {globalError}
             </span>
-            <button className="btn btn-sm" onClick={() => void refreshCore()}>
-              Retry
-            </button>
+            <div className="header-actions">
+              <button
+                className="btn btn-sm"
+                disabled={loading}
+                onClick={() => {
+                  void refreshCore();
+                  void refreshSession();
+                }}
+              >
+                Retry
+              </button>
+              <button className="btn btn-sm" onClick={() => switchMode('demo')}>
+                View demo
+              </button>
+            </div>
           </div>
+        )}
+
+        {!demoMode && loading && !status && !globalError && (
+          <p className="muted small" role="status">
+            Connecting to the live server. A sleeping free host takes about a minute to wake.
+          </p>
         )}
 
         {batchState?.active && (
@@ -587,6 +622,7 @@ export default function App() {
           <ResearchView
             dataset={dataset}
             research={research}
+            sample={demoMode}
             loading={researchLoading}
             error={researchError}
             onRetry={() => void refreshResearch()}
@@ -601,6 +637,7 @@ export default function App() {
 
       {drawerOpen && (
         <PackageDrawer
+          sample={demoMode}
           canEdit={isOwner}
           canCheck={canCheck}
           aiAllowance={session?.quota?.ai ?? null}

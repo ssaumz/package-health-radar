@@ -7,12 +7,14 @@ const count = (value: number | undefined) => (value === undefined ? '—' : valu
 export function ResearchView({
   dataset,
   research,
+  sample,
   loading,
   error,
   onRetry,
 }: {
   dataset: DatasetSummary | null;
   research: ResearchSummary | null;
+  sample: boolean;
   loading: boolean;
   error: string;
   onRetry: () => void;
@@ -71,9 +73,11 @@ export function ResearchView({
           <p>Offline datasets and evaluation results. Nothing on this page feeds the live risk score.</p>
         </div>
         <div className="header-actions">
-          <a className="btn btn-primary" href="/api/dataset/training.csv" download>
-            <Download size={14} /> Download labeled CSV
-          </a>
+          {!sample && (
+            <a className="btn btn-primary" href="/api/dataset/training.csv" download>
+              <Download size={14} /> Download labeled CSV
+            </a>
+          )}
         </div>
       </header>
 

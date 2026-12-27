@@ -1,3 +1,5 @@
+import { demoResponse } from './demo/api.ts';
+import { config, type AppConfig } from './mode.ts';
 import type {
   AppStatus,
   DatasetSummary,
@@ -9,38 +11,68 @@ import type {
   ResearchSummary,
   Session,
   TrackedPackage,
-} from './types';
+} from './types.ts';
 
 export const AUTH_EXPIRED_EVENT = 'radar:auth-expired';
+/** A free host takes about a minute to wake; an investigation can take two. */
+export const READ_TIMEOUT_MS = 75_000;
+export const WRITE_TIMEOUT_MS = 150_000;
+export const UNREACHABLE =
+  'The live server is not responding. It may be waking up, which takes about a minute on free hosting. Try again.';
 let csrfToken = '';
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number, readonly code?: string) {
+  readonly status: number;
+  readonly code?: string;
+
+  constructor(message: string, status: number, code?: string) {
     super(message);
+    this.status = status;
+    this.code = code;
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const headers = new Headers(init?.headers);
-  if (csrfToken && init?.method && init.method !== 'GET') headers.set('X-CSRF-Token', csrfToken);
-  const response = await fetch(path, { ...init, headers });
-  let body: unknown = null;
-  try {
-    body = await response.json();
-  } catch {
-    // Non-JSON response fallback
-  }
-  if (!response.ok) {
-    if (response.status === 401 && path !== '/api/auth/login') window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
-    const detail =
-      body && typeof body === 'object' && 'detail' in body && typeof body.detail === 'string'
-        ? body.detail
-        : `Request failed (${response.status})`;
-    const code = body && typeof body === 'object' && 'code' in body ? String(body.code) : undefined;
-    throw new ApiError(detail, response.status, code);
-  }
-  return body as T;
+export function createRequest(settings: AppConfig) {
+  return async function request<T>(path: string, init?: RequestInit): Promise<T> {
+    const method = init?.method ?? 'GET';
+    if (settings.mode === 'demo') {
+      const reply = demoResponse(path, method);
+      if (reply.status >= 400) throw new ApiError((reply.body as { detail: string }).detail, reply.status);
+      return structuredClone(reply.body) as T;
+    }
+
+    const headers = new Headers(init?.headers);
+    if (csrfToken && method !== 'GET') headers.set('X-CSRF-Token', csrfToken);
+    let response: Response;
+    let body: unknown = null;
+    try {
+      response = await fetch(`${settings.apiBase}${path}`, {
+        ...init,
+        headers,
+        signal: AbortSignal.timeout(method === 'GET' ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS),
+      });
+    } catch {
+      throw new ApiError(UNREACHABLE, 0);
+    }
+    try {
+      body = await response.json();
+    } catch {
+      // A proxy or host error page rather than the API
+    }
+    if (!response.ok) {
+      if (response.status === 401 && path !== '/api/auth/login') window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+      if (!body || typeof body !== 'object') throw new ApiError(UNREACHABLE, response.status);
+      const detail =
+        'detail' in body && typeof body.detail === 'string' ? body.detail : `Request failed (${response.status})`;
+      const code = 'code' in body ? String(body.code) : undefined;
+      throw new ApiError(detail, response.status, code);
+    }
+    if (body === null) throw new ApiError(UNREACHABLE, response.status);
+    return body as T;
+  };
 }
+
+const request = createRequest(config);
 
 export const getStatus = () => request<AppStatus>('/api/status');
 export const getTracked = () => request<{ packages: TrackedPackage[]; checks_run_while_server_is_on: boolean }>('/api/tracked');

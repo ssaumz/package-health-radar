@@ -411,6 +411,9 @@ code { color: var(--text-2); overflow-wrap: anywhere; }
 .quick-check-field { flex: 1; height: 40px; background: var(--surface); }
 .quick-check-field input { font-size: var(--t-md); }
 .quick-check .btn { height: 40px; }
+.mode-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); margin-bottom: var(--s4); padding: var(--s2) var(--s2) var(--s2) var(--s4); border: 1px solid var(--border-strong); border-radius: var(--r-card); background: var(--elevated); color: var(--text-2); font-size: var(--t-sm); }
+.mode-banner strong { margin-right: var(--s2); color: var(--warn-text); font: 600 var(--t-xs) var(--monospace); }
+.mode-banner.live strong { color: var(--blue-cyan); }
 .quota-note { margin: calc(-1 * var(--s2)) auto var(--s4); }
 
 .panel, .health-panel { border: 1px solid var(--border); border-radius: var(--r-panel); background: var(--surface); }
