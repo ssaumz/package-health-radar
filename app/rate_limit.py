@@ -13,8 +13,6 @@ import time
 from contextlib import contextmanager
 from typing import Any
 
-from fastapi import HTTPException
-
 from app.errors import CodedError
 
 MAX_SINGLE_WAIT = 65.0  # a per-minute token window resets within 60 seconds
