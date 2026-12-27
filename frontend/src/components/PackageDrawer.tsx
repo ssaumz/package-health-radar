@@ -6,6 +6,7 @@ import {
   runDiscussionAnalysis,
 } from '../api';
 import type {
+  Allowance,
   AppStatus,
   DiscussionAnalysis,
   HistorySnapshot,
@@ -148,6 +149,9 @@ function AnalysisCard({ analysis }: { analysis: DiscussionAnalysis }) {
 
 export function PackageDrawer({
   canEdit,
+  canCheck,
+  aiAllowance,
+  onQuotaUsed,
   report,
   loading,
   error,
@@ -159,6 +163,9 @@ export function PackageDrawer({
   onAnalysisSaved,
 }: {
   canEdit: boolean;
+  canCheck: boolean;
+  aiAllowance: Allowance | null;
+  onQuotaUsed: () => void;
   report: PackageReport | null;
   loading: boolean;
   error: string;
@@ -235,6 +242,7 @@ export function PackageDrawer({
       setAgentError(issue instanceof Error ? issue.message : 'AI discussion review failed.');
     } finally {
       setAgentRunning(false);
+      onQuotaUsed();
     }
   }
 
@@ -294,12 +302,16 @@ export function PackageDrawer({
 
           {report && (
             <div className="drawer-actions">
-              {canEdit && (
+              {canCheck && (
                 <>
                   <button type="button" className="btn btn-sm" disabled={loading} onClick={() => void onRecheck(report.name)}>
                     <RefreshCw size={13} className={loading ? 'spin' : ''} />
                     {loading ? 'Checking…' : 'Re-check live'}
                   </button>
+                </>
+              )}
+              {canEdit && (
+                <>
                   <button
                     type="button"
                     className={`btn btn-sm ${tracked ? 'btn-danger' : ''}`}
@@ -311,7 +323,7 @@ export function PackageDrawer({
                 </>
               )}
               <span className="mono" title={new Date(report.checked_at).toLocaleString()}>
-                {report.cached ? 'Saved check from' : 'Checked live'} {formatRelativeTime(report.checked_at)}
+                {report.cached ? 'Saved check from' : canEdit ? 'Checked live' : 'Not saved, checked'} {formatRelativeTime(report.checked_at)}
               </span>
             </div>
           )}
@@ -427,7 +439,18 @@ export function PackageDrawer({
                     A read-only agent checks repository status, searches issues and reads threads in at most four steps.
                     Every quote it returns is matched word for word against the source.
                   </p>
-                  {!canEdit && <p>Only the owner can run new investigations. Saved reviews are shown below.</p>}
+                  {!canEdit && (
+                    <p>
+                      {canCheck
+                        ? 'Your result is shown only to you and is not saved.'
+                        : 'Only the owner can run new investigations. Saved reviews are shown below.'}
+                    </p>
+                  )}
+                  {canCheck && aiAllowance && (
+                    <p className="mono">
+                      {aiAllowance.remaining} of {aiAllowance.limit} investigations left today
+                    </p>
+                  )}
                   {canEdit && status && (
                     <p className="mono">
                       {status.llm_configured
@@ -436,7 +459,7 @@ export function PackageDrawer({
                     </p>
                   )}
                 </div>
-                {canEdit && <button type="button" className="btn btn-primary" disabled={agentRunning} onClick={() => void handleRunAgent()}>
+                {canCheck && <button type="button" className="btn btn-primary" disabled={agentRunning} onClick={() => void handleRunAgent()}>
                   {agentRunning ? <RefreshCw size={14} className="spin" /> : <Bot size={14} />}
                   {agentRunning ? 'Investigating…' : 'Investigate signals'}
                 </button>}
@@ -475,7 +498,7 @@ export function PackageDrawer({
                 <div className="empty-state framed">
                   <strong>No reviews yet</strong>
                   <p>
-                    {canEdit
+                    {canCheck
                       ? `Run an investigation to look for maintainer statements about ${report.name}.`
                       : `No investigation has been saved for ${report.name}.`}
                   </p>

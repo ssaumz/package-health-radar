@@ -3,6 +3,10 @@ const browserFetch = window.fetch.bind(window);
 window.fetch = async (url, options = {}) => {
   if ((options.method || 'GET') === 'GET') return browserFetch(url, options);
   const session = await (await browserFetch('/api/auth/session')).json();
+  // This page shows investigations from saved history, which visitor runs are not in. Do not spend their quota.
+  if (!session.authenticated && url.endsWith('/discussions')) {
+    return new Response(JSON.stringify({ detail: 'Run investigations from the main dashboard.' }), { status: 403 });
+  }
   return browserFetch(url, { ...options, headers: { ...options.headers, 'X-CSRF-Token': session.csrf_token || '' } });
 };
 

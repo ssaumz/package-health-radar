@@ -1,7 +1,11 @@
+export type Allowance = { limit: number; remaining: number };
+
 export type Session = {
   configured: boolean;
   authenticated: boolean;
+  demo?: boolean;
   csrf_token: string | null;
+  quota?: { check: Allowance; ai: Allowance; reset_at: string } | null;
 };
 
 export type TrackedPackage = {

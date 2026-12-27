@@ -10,15 +10,15 @@ import re
 import threading
 import time
 import urllib.parse
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from fastapi import Body, FastAPI, HTTPException
-from fastapi.responses import FileResponse, Response
+from fastapi import Body, FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from app import limits
+from app import limits, quota
 from app.agent import run_discussion_agent
 from app.auth import BodyLimit, OwnerGuard
 from app.auth import router as auth_router
@@ -40,6 +40,8 @@ from app.safeguards import decide_recommendation, neutral_headlines
 from app.summary import build_summary
 
 PACKAGE_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,199}")
+REPOSITORY_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+_public_checks = threading.BoundedSemaphore(limits.MAX_PUBLIC_CHECKS_AT_ONCE)
 
 
 def _validate_package_name(package_name: str) -> str:
@@ -69,6 +71,15 @@ app = FastAPI(title="Package Health Radar", version="0.1.0", lifespan=lifespan)
 app.add_middleware(BodyLimit)
 app.add_middleware(OwnerGuard)  # added last so it runs first
 app.include_router(auth_router)
+
+
+@app.exception_handler(quota.QuotaExceeded)
+def quota_exceeded(_: Request, exc: quota.QuotaExceeded) -> JSONResponse:
+    return JSONResponse(
+        {"detail": exc.detail, "limit": exc.limit, "reset_at": exc.reset_at},
+        status_code=429,
+        headers=exc.headers,
+    )
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
@@ -168,19 +179,75 @@ def package_latest_report(package_name: str) -> dict[str, Any]:
     }
 
 
-@app.post("/api/package/{package_name}/check")
-def package_report(package_name: str) -> dict[str, Any]:
-    package_name = _validate_package_name(package_name)
+def _resolve_package(package_name: str) -> tuple[dict[str, Any], str]:
+    """PyPI metadata and its GitHub repository. The caller never supplies a repository."""
     encoded = urllib.parse.quote(package_name, safe="")
     pypi = fetch_json(f"https://pypi.org/pypi/{encoded}/json")
-    info = pypi.get("info", {})
-    repo = github_repo_from_pypi(info, package_name)
-    if not repo:
+    repo = github_repo_from_pypi(pypi.get("info", {}), package_name)
+    # The link is publisher-written text, so it must look like exactly owner/name.
+    if not repo or not REPOSITORY_RE.fullmatch(repo) or {".", ".."} & set(repo.split("/")):
         raise HTTPException(
             status_code=422,
             detail="PyPI has no GitHub repository link for this package yet.",
         )
+    return pypi, repo
 
+
+def _admit(request: Request, action: str, package_name: str) -> tuple[dict[str, Any], str]:
+    """Everything before the first GitHub or model call; the quota is charged last."""
+    principal = request.state.principal
+    quota.ensure_available(principal, action)
+    if not principal.is_owner:
+        quota.throttle_lookup(principal)
+    resolved = _resolve_package(package_name)
+    quota.reserve(principal, action)
+    return resolved
+
+
+@contextmanager
+def _visitor_errors(principal: Any):
+    """Provider errors can carry account details, so visitors get a plain message."""
+    try:
+        yield
+    except HTTPException as exc:
+        if principal.is_owner or exc.status_code < 500:
+            raise
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail="The request could not be completed. It still counted toward today's limit.",
+        ) from exc
+
+
+@app.post("/api/package/{package_name}/check")
+def check_package(package_name: str, request: Request) -> dict[str, Any]:
+    package_name = _validate_package_name(package_name)
+    principal = request.state.principal
+    if principal.is_owner:
+        pypi, repo = _admit(request, quota.CHECK, package_name)
+        return _run_check(package_name, pypi, repo, save=True)
+
+    if not os.getenv("GITHUB_TOKEN"):  # would fail on GitHub's anonymous limit, and be charged
+        raise HTTPException(status_code=503, detail="Live checks are not available right now.")
+    if not _public_checks.acquire(blocking=False):
+        raise HTTPException(status_code=503, detail="The demo is busy. Try again in a few seconds.")
+    try:
+        pypi, repo = _admit(request, quota.CHECK, package_name)
+        with _visitor_errors(principal):
+            return _run_check(package_name, pypi, repo, save=False)
+    finally:
+        _public_checks.release()
+
+
+def package_report(package_name: str) -> dict[str, Any]:
+    """The scheduler's check: internal, so no quota, and always saved."""
+    package_name = _validate_package_name(package_name)
+    pypi, repo = _resolve_package(package_name)
+    return _run_check(package_name, pypi, repo, save=True)
+
+
+def _run_check(package_name: str, pypi: dict[str, Any], repo: str, *, save: bool) -> dict[str, Any]:
+    encoded = urllib.parse.quote(package_name, safe="")
+    info = pypi.get("info", {})
     api_base = f"https://api.github.com/repos/{repo}"
     repository = fetch_json(api_base)
     releases = fetch_json(api_base + "/releases?per_page=1")
@@ -233,12 +300,13 @@ def package_report(package_name: str) -> dict[str, Any]:
         open_issues=open_issues,
     )
     now = datetime.now(timezone.utc).isoformat()
-    with database() as connection:
-        connection.execute(
-            "INSERT INTO snapshots(package_name, repository, score, level, signals_json, checked_at) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (info.get("name", package_name), repo, score, level, json.dumps(signals), now),
-        )
+    if save:
+        with database() as connection:
+            connection.execute(
+                "INSERT INTO snapshots(package_name, repository, score, level, signals_json, checked_at) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (info.get("name", package_name), repo, score, level, json.dumps(signals), now),
+            )
     return {
         "name": info.get("name", package_name),
         "summary": info.get("summary") or "No package summary available.",
@@ -273,23 +341,23 @@ def package_history(package_name: str) -> dict[str, Any]:
 
 
 @app.post("/api/package/{package_name}/discussions")
-def package_discussion_analysis(package_name: str) -> dict[str, Any]:
+def package_discussion_analysis(package_name: str, request: Request) -> dict[str, Any]:
     package_name = _validate_package_name(package_name)
-    # The lock comes first, so a refused request costs no GitHub or model quota.
-    with limiter.investigation():
-        limits.reserve_investigation()
-        return _investigate(package_name)
-
-
-def _investigate(package_name: str) -> dict[str, Any]:
-    encoded = urllib.parse.quote(package_name, safe="")
-    pypi = fetch_json(f"https://pypi.org/pypi/{encoded}/json")
-    repo = github_repo_from_pypi(pypi.get("info", {}), package_name)
-    if not repo:
+    principal = request.state.principal
+    if not llm_status()["configured"]:
         raise HTTPException(
-            status_code=422,
-            detail="PyPI has no GitHub repository link for this package yet.",
+            status_code=503,
+            detail="LLM analysis is not configured. Set GROQ_API_KEY in the project .env file."
+            if principal.is_owner else "AI investigations are not available right now.",
         )
+    # The lock comes first, so a refused request costs no quota and makes no external call.
+    with limiter.investigation():
+        pypi, repo = _admit(request, quota.AI, package_name)
+        with _visitor_errors(principal):
+            return _investigate(package_name, pypi, repo, save=principal.is_owner)
+
+
+def _investigate(package_name: str, pypi: dict[str, Any], repo: str, *, save: bool) -> dict[str, Any]:
     discussions = fetch_github_discussions(repo)
     started = time.monotonic()
     agent = run_discussion_agent(repo, discussions, fetch_json)
@@ -312,17 +380,18 @@ def _investigate(package_name: str) -> dict[str, Any]:
     provider, model = agent["provider_model"]
     checked_at = datetime.now(timezone.utc).isoformat()
     pkg_name = pypi.get("info", {}).get("name", package_name)
-    with database() as connection:
-        connection.execute(
-            "INSERT INTO discussion_analyses(package_name, repository, discussions_reviewed, findings_json, checked_at) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (pkg_name, repo, len(agent["discussions"]), json.dumps(findings), checked_at),
-        )
-        connection.execute(
-            "INSERT INTO discussion_agent_runs(package_name, repository, summary, recommendation, tools_json, provider, model, latency_ms, checked_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (pkg_name, repo, assessment, recommendation, json.dumps(agent["tool_trace"]), provider, model, latency_ms, checked_at),
-        )
+    if save:
+        with database() as connection:
+            connection.execute(
+                "INSERT INTO discussion_analyses(package_name, repository, discussions_reviewed, findings_json, checked_at) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (pkg_name, repo, len(agent["discussions"]), json.dumps(findings), checked_at),
+            )
+            connection.execute(
+                "INSERT INTO discussion_agent_runs(package_name, repository, summary, recommendation, tools_json, provider, model, latency_ms, checked_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (pkg_name, repo, assessment, recommendation, json.dumps(agent["tool_trace"]), provider, model, latency_ms, checked_at),
+            )
     return {
         "repository": f"https://github.com/{repo}",
         "discussions_reviewed": len(agent["discussions"]),

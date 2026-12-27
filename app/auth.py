@@ -16,11 +16,14 @@ import secrets
 import threading
 import time
 from collections import deque
-from http.cookies import CookieError, SimpleCookie
+import re
 from typing import Any
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Body, HTTPException, Request, Response
+from starlette.requests import cookie_parser
+
+from app import quota, visitors
 
 COOKIE_NAME = "radar_session"
 CSRF_HEADER = "x-csrf-token"
@@ -33,6 +36,8 @@ LOGIN_WINDOW_SECONDS = 300
 MAX_BODY_BYTES = 16 * 1024
 MAX_IMPORT_BODY_BYTES = 2 * 1024 * 1024
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+# The only writes a visitor may make. Both are quota limited and save nothing for visitors.
+PUBLIC_POST = re.compile(r"/api/package/[^/]+/(?:check|discussions)")
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 DEV_SERVER_ORIGINS = {"http://127.0.0.1:5173", "http://localhost:5173"}
 
@@ -67,15 +72,6 @@ def _session(token: str | None) -> str | None:
             return entry[0]
         _sessions.pop(_digest(token), None)
     return None
-
-
-def _cookie_token(cookie_header: str) -> str | None:
-    cookie: SimpleCookie = SimpleCookie()
-    try:
-        cookie.load(cookie_header)
-    except CookieError:
-        return None
-    return cookie[COOKIE_NAME].value if COOKIE_NAME in cookie else None
 
 
 def _is_loopback(host_header: str) -> bool:
@@ -122,13 +118,36 @@ class OwnerGuard:
             return await _reject(send, 403, "Request origin is not allowed.")
         if scope["path"] == LOGIN_PATH:
             return await self.app(scope, receive, send)
+
+        cookies = cookie_parser(headers.get("cookie", ""))
+        public = scope["method"] == "POST" and PUBLIC_POST.fullmatch(scope["path"]) is not None
+        if public and not cookies.get(COOKIE_NAME):
+            return await self._visitor(scope, receive, send, headers, cookies)
+
+        # An owner cookie that is no longer valid is an error, never a silent visitor.
         if not owner_password():
             return await _reject(send, 503, "Owner access is not configured. Set OWNER_PASSWORD and restart.")
-        csrf = _session(_cookie_token(headers.get("cookie", "")))
+        csrf = _session(cookies.get(COOKIE_NAME))
         if csrf is None:
             return await _reject(send, 401, "Sign in as the owner to do this.")
         if not hmac.compare_digest(headers.get(CSRF_HEADER, "").encode(), csrf.encode()):
             return await _reject(send, 403, "Missing or invalid CSRF token. Reload the page and try again.")
+        scope.setdefault("state", {})["principal"] = visitors.Principal(is_owner=True)
+        return await self.app(scope, receive, send)
+
+    async def _visitor(self, scope, receive, send, headers, cookies) -> None:
+        if not visitors.secret():
+            return await _reject(send, 503, "The public demo is not enabled on this server.")
+        visitor_id = visitors.read_cookie(cookies.get(visitors.COOKIE_NAME))
+        if not visitor_id:
+            return await _reject(send, 403, "Reload the page to start a demo session.")
+        if not hmac.compare_digest(headers.get(CSRF_HEADER, "").encode(), visitors.csrf_for(visitor_id).encode()):
+            return await _reject(send, 403, "Missing or invalid CSRF token. Reload the page and try again.")
+        peer = scope["client"][0] if scope.get("client") else ""
+        forwarded = ",".join(v.decode("latin-1") for k, v in scope["headers"] if k.lower() == b"x-forwarded-for")
+        scope.setdefault("state", {})["principal"] = visitors.Principal(
+            is_owner=False, visitor_id=visitor_id, ip=visitors.client_ip(forwarded, peer)
+        )
         return await self.app(scope, receive, send)
 
 
@@ -171,9 +190,42 @@ def _secure_cookie(request: Request) -> bool:
 
 
 @router.get("/session")
-def session_state(request: Request) -> dict[str, Any]:
-    csrf = _session(request.cookies.get(COOKIE_NAME))
-    return {"configured": owner_password() is not None, "authenticated": csrf is not None, "csrf_token": csrf}
+def session_state(request: Request, response: Response) -> dict[str, Any]:
+    """Who the caller is, the CSRF token to use, and today's remaining quota."""
+    response.headers["Cache-Control"] = "no-store"
+    token = request.cookies.get(COOKIE_NAME)
+    csrf = _session(token)
+    if token and csrf is None:  # stale after expiry or restart; drop it so demo use works
+        response.delete_cookie(COOKIE_NAME, path="/", httponly=True, samesite="strict", secure=_secure_cookie(request))
+
+    principal = visitors.Principal(is_owner=True) if csrf else None
+    if principal is None and visitors.secret():
+        visitor_id = visitors.read_cookie(request.cookies.get(visitors.COOKIE_NAME))
+        if not visitor_id:
+            cookie = visitors.new_cookie()
+            visitor_id = visitors.read_cookie(cookie)
+            response.set_cookie(
+                visitors.COOKIE_NAME, cookie, max_age=visitors.COOKIE_SECONDS, path="/",
+                httponly=True, samesite="strict", secure=_secure_cookie(request),
+            )
+        csrf = visitors.csrf_for(visitor_id)
+        peer = request.client.host if request.client else ""
+        forwarded = ",".join(request.headers.getlist("x-forwarded-for"))
+        principal = visitors.Principal(False, visitor_id, visitors.client_ip(forwarded, peer))
+
+    remaining = None
+    if principal:
+        remaining = {
+            action: quota.status(principal, action) for action in (quota.CHECK, quota.AI)
+        } | {"reset_at": quota.reset_time(quota.utcnow()).isoformat()}
+    owner = bool(principal and principal.is_owner)
+    return {
+        "configured": owner_password() is not None,
+        "authenticated": owner,
+        "demo": bool(principal) and not owner,
+        "csrf_token": csrf,
+        "quota": remaining,
+    }
 
 
 @router.post("/login")

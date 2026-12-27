@@ -45,7 +45,7 @@ export function LoginModal({
         <header>
           <div>
             <h2 id="login-title">Owner sign in</h2>
-            <p>Anyone can read the dashboard. Checks, imports and investigations need the owner password.</p>
+            <p>Managing the watchlist, projects and saved results needs the owner password.</p>
           </div>
           <button type="button" className="btn btn-icon btn-ghost" onClick={onClose} aria-label="Close">
             <X size={16} />

@@ -122,13 +122,23 @@ LLM calls run **only** when you click **Investigate signals** — never during d
 
 ## Access control
 
-Anyone can read the dashboard. Live checks, imports, watchlist and project changes, and AI investigations require the owner to sign in.
+Anyone can read the dashboard. Managing the watchlist and projects, imports and saved results require the owner to sign in.
 
-- Set `OWNER_PASSWORD` (12+ characters) in `.env`. Without it the app is read-only.
-- Set `ALLOWED_ORIGINS` only when the frontend is served from another origin.
-- Sessions last 12 hours and are held in memory, so run one server process. A restart signs you out.
-- Limits: 200 watched packages, 200 per import, 25 projects, 20 investigations per UTC day ([app/limits.py](app/limits.py)).
-- Non-GET requests need a session, an allowed `Origin` and the `X-CSRF-Token` header.
+- Set `OWNER_PASSWORD` (12+ characters) in `.env` for owner access.
+- Set `VISITOR_SECRET` (32+ random characters) to let visitors run demo checks and investigations. Without it they can only read. Demo checks also need `GITHUB_TOKEN`.
+- **Visitor results are returned to that visitor only and are never saved.**
+- Set `ALLOWED_ORIGINS` only when the frontend is served from another origin, and `TRUSTED_PROXY_HOPS` only for reverse proxies you control.
+- Sessions, the AI lock and the lookup throttle are held in memory, so run one server process. Daily quotas are stored in SQLite.
+
+| Per UTC day | Live checks | AI investigations |
+| --- | --- | --- |
+| Visitor | 3 | 2 |
+| IP address | 6 | 3 |
+| All visitors | 30 | 8 |
+| Owner | 20 | 2 |
+| Everyone, owner included | | 10 |
+
+Quotas are charged before any GitHub or model call and are not refunded on failure. Limits are in [app/limits.py](app/limits.py).
 
 ## Key API Endpoints
 
@@ -136,10 +146,10 @@ Anyone can read the dashboard. Live checks, imports, watchlist and project chang
 | --- | --- | --- |
 | `GET` | `/api/health` | Basic server health check |
 | `GET` | `/api/status` | Non-secret config status and local DB counts |
-| `POST` | `/api/package/{name}/check` | Live PyPI + GitHub check, saves a new snapshot (owner) |
+| `POST` | `/api/package/{name}/check` | Live PyPI + GitHub check, quota limited; saved only for the owner |
 | `GET` | `/api/package/{name}/latest` | Instant report from the latest saved snapshot (`cached: true`) |
 | `GET` | `/api/history/{name}` | Last 30 saved risk score snapshots |
-| `POST` | `/api/package/{name}/discussions` | Run the tool-using AI maintenance investigator |
+| `POST` | `/api/package/{name}/discussions` | Run the AI investigator; quota limited, saved only for the owner |
 | `GET` | `/api/discussion-history/{name}` | Last 10 saved AI discussion reviews and tool traces |
 | `GET` | `/api/tracked` | Watchlist with latest score, delta, level, and alert |
 | `POST` / `DELETE` | `/api/tracked/{name}` | Add or remove a package from the watchlist |

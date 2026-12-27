@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Database, FolderKanban, LayoutGrid, LogIn, LogOut, Menu, Plus, RefreshCw, X } from 'lucide-react';
 import {
   AUTH_EXPIRED_EVENT,
+  ApiError,
   addTrackedPackage,
   deleteProject,
   getDatasetSummary,
@@ -30,6 +31,7 @@ import type {
   PackageReport,
   Project,
   ResearchSummary,
+  Session,
   ToastMessage,
   TrackedPackage,
 } from './types';
@@ -83,6 +85,7 @@ export default function App() {
   const [authConfigured, setAuthConfigured] = useState(true);
   const isOwnerRef = useRef(false);
   isOwnerRef.current = isOwner;
+  const [session, setSession] = useState<Session | null>(null);
 
   const [batchState, setBatchState] = useState<BatchState | null>(null);
   const cancelBatchRef = useRef(false);
@@ -134,14 +137,28 @@ export default function App() {
     }
   }, []);
 
-  useEffect(() => {
-    getSession()
-      .then((session) => {
-        setIsOwner(session.authenticated);
-        setAuthConfigured(session.configured);
-      })
-      .catch(() => setIsOwner(false));
+  const refreshSession = useCallback(async () => {
+    try {
+      const next = await getSession();
+      setSession(next);
+      setIsOwner(next.authenticated);
+      setAuthConfigured(next.configured);
+    } catch {
+      setSession(null);
+      setIsOwner(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void refreshSession();
+  }, [refreshSession]);
+
+  // What to offer. The server enforces every limit regardless.
+  const checksLeft = session?.quota?.check.remaining ?? 0;
+  const canCheck = isOwner || Boolean(session?.demo);
+  const checkNote = session?.quota
+    ? `${checksLeft} of ${session.quota.check.limit} live checks left today${isOwner ? '' : '. Results are not saved'}.`
+    : '';
 
   useEffect(() => {
     function onExpired() {
@@ -149,10 +166,11 @@ export default function App() {
       setIsOwner(false);
       setShowImport(false);
       if (isOwnerRef.current) pushToast('info', 'Your session ended. Sign in again to continue.');
+      void refreshSession(); // picks up a visitor token
     }
     window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
-  }, [pushToast]);
+  }, [pushToast, refreshSession]);
 
   async function handleSignOut() {
     cancelBatchRef.current = true;
@@ -164,6 +182,7 @@ export default function App() {
     }
     setIsOwner(false);
     setShowImport(false);
+    await refreshSession();
     pushToast('info', 'Signed out.');
   }
 
@@ -208,7 +227,7 @@ export default function App() {
       } catch (cachedIssue) {
         if (!isOwner) {
           const reason = cachedIssue instanceof Error ? cachedIssue.message : 'Could not load package report.';
-          setDrawerError(`${reason} Only the owner can run a live check.`);
+          setDrawerError(canCheck ? `${reason} Use the check box on the overview to run a live check.` : reason);
           setDrawerLoading(false);
           return;
         }
@@ -220,10 +239,11 @@ export default function App() {
           setDrawerError(issue instanceof Error ? issue.message : 'Could not load package report.');
         } finally {
           setDrawerLoading(false);
+          void refreshSession();
         }
       }
     },
-    [isOwner, refreshCore],
+    [isOwner, canCheck, refreshCore, refreshSession],
   );
 
   const recheckPackage = useCallback(
@@ -249,9 +269,10 @@ export default function App() {
       } finally {
         setCheckingName(null);
         setDrawerLoading(false);
+        void refreshSession();
       }
     },
-    [drawerOpen, drawerReport, refreshCore, pushToast],
+    [drawerOpen, drawerReport, refreshCore, pushToast, refreshSession],
   );
 
   const handleQuickCheck = useCallback(
@@ -279,9 +300,10 @@ export default function App() {
         pushToast('error', msg);
       } finally {
         setDrawerLoading(false);
+        void refreshSession();
       }
     },
-    [refreshCore, pushToast],
+    [refreshCore, pushToast, refreshSession],
   );
 
   const handleToggleTrack = useCallback(
@@ -329,13 +351,18 @@ export default function App() {
         try {
           await getReport(pkg);
           ok += 1;
-        } catch {
+        } catch (issue) {
           failed += 1;
+          if (issue instanceof ApiError && issue.status === 429) {
+            pushToast('error', issue.message);
+            break; // every later package would be refused too
+          }
         }
         setBatchState({ active: true, done: i + 1, total: names.length, current: pkg });
       }
       const wasCancelled = cancelBatchRef.current;
       setBatchState(null);
+      void refreshSession();
       await refreshCore();
       pushToast(
         failed ? 'info' : 'success',
@@ -344,7 +371,7 @@ export default function App() {
           : `Finished checking ${label}: ${ok} updated${failed ? `, ${failed} failed` : ''}.`,
       );
     },
-    [refreshCore, pushToast],
+    [refreshCore, pushToast, refreshSession],
   );
 
   const handleImported = useCallback(
@@ -515,6 +542,8 @@ export default function App() {
         {view === 'overview' && (
           <OverviewView
             canEdit={isOwner}
+            canCheck={canCheck}
+            checkNote={checkNote}
             rows={portfolioRows}
             projects={projects}
             loading={loading}
@@ -570,6 +599,8 @@ export default function App() {
       {drawerOpen && (
         <PackageDrawer
           canEdit={isOwner}
+          canCheck={canCheck}
+          aiAllowance={session?.quota?.ai ?? null}
           report={drawerReport}
           loading={drawerLoading}
           error={drawerError}
@@ -579,9 +610,10 @@ export default function App() {
           onRecheck={recheckPackage}
           onToggleTrack={handleToggleTrack}
           onAnalysisSaved={(name) => {
-            pushToast('success', `Saved AI investigation for ${name}.`);
+            pushToast('success', isOwner ? `Saved AI investigation for ${name}.` : `Investigated ${name}. Not saved.`);
             void refreshCore();
           }}
+          onQuotaUsed={() => void refreshSession()}
         />
       )}
 
@@ -599,6 +631,7 @@ export default function App() {
           onSignedIn={() => {
             setShowLogin(false);
             setIsOwner(true);
+            void refreshSession();
             pushToast('success', 'Signed in as owner.');
           }}
         />

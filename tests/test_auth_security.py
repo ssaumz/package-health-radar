@@ -9,9 +9,11 @@ from app import auth, db, limits, main
 from app.rate_limit import limiter
 from tests.auth_helpers import ORIGIN, PASSWORD, anonymous_client, owner_client, sign_in
 
-WRITES = [
+PUBLIC_WRITES = [  # open to quota-limited visitors; see test_public_demo.py
     ("POST", "/api/package/requests/check"),
     ("POST", "/api/package/requests/discussions"),
+]
+WRITES = [
     ("POST", "/api/tracked/demo"),
     ("DELETE", "/api/tracked/requests"),
     ("POST", "/api/import-manifest"),
@@ -54,10 +56,16 @@ def test_every_write_route_is_covered_here():
         for method in getattr(route, "methods", None) or ()
         if method not in auth.SAFE_METHODS and route.path != auth.LOGIN_PATH
     }
-    assert len(routes) >= len(WRITES)
+    assert len(routes) >= len(PUBLIC_WRITES + WRITES)
     for method, template in routes:
         pattern = re.sub(r"\{[^}]+\}", "[^/]+", template)
-        assert any(m == method and re.fullmatch(pattern, path) for m, path in WRITES), (method, template)
+        assert any(m == method and re.fullmatch(pattern, path) for m, path in PUBLIC_WRITES + WRITES), (method, template)
+
+
+@pytest.mark.parametrize(("method", "path"), PUBLIC_WRITES)
+def test_public_routes_stay_closed_without_a_visitor_secret(monkeypatch, method, path):
+    reply = anonymous_client(monkeypatch).request(method, path, headers={"Origin": ORIGIN})
+    assert reply.status_code == 503
 
 
 @pytest.mark.parametrize(("method", "path"), WRITES)
@@ -204,21 +212,6 @@ def test_project_cap(monkeypatch):
     assert client.post("/api/import-manifest", json=manifest(1, project="one")).status_code == 200
 
 
-def test_daily_investigation_cap_stops_before_external_calls(monkeypatch):
-    calls = []
-
-    def fetch(url):
-        calls.append(url)
-        raise HTTPException(status_code=502, detail="stop here")
-
-    monkeypatch.setattr(main, "fetch_json", fetch)
-    monkeypatch.setattr(limits, "MAX_INVESTIGATIONS_PER_DAY", 2)
-    client = owner_client(monkeypatch)
-    codes = [client.post("/api/package/demo/discussions").status_code for _ in range(3)]
-    assert codes == [502, 502, 429]
-    assert len(calls) == 2
-
-
 def test_busy_investigation_makes_no_external_calls(monkeypatch):
     client = owner_client(monkeypatch)  # fetch functions raise AssertionError if reached
     held, release = threading.Event(), threading.Event()
@@ -238,4 +231,4 @@ def test_busy_investigation_makes_no_external_calls(monkeypatch):
         thread.join(5)
     assert reply.status_code == 503 and "already running" in reply.json()["detail"]
     with db.database() as connection:
-        assert not connection.execute("SELECT 1 FROM app_meta WHERE key LIKE 'investigations:%'").fetchone()
+        assert not connection.execute("SELECT 1 FROM quota_usage").fetchone()

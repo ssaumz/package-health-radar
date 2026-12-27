@@ -15,6 +15,8 @@ export type PortfolioRow = TrackedPackage & {
 
 export function OverviewView({
   canEdit,
+  canCheck,
+  checkNote,
   rows,
   projects,
   loading,
@@ -31,6 +33,8 @@ export function OverviewView({
   onOpenImport,
 }: {
   canEdit: boolean;
+  canCheck: boolean;
+  checkNote: string;
   rows: PortfolioRow[];
   projects: Project[];
   loading: boolean;
@@ -116,7 +120,7 @@ export function OverviewView({
     }
     setQuickBusy(true);
     try {
-      await onQuickCheck(name, trackQuick);
+      await onQuickCheck(name, canEdit && trackQuick);
       setQuickName('');
     } finally {
       setQuickBusy(false);
@@ -162,7 +166,7 @@ export function OverviewView({
         </div>}
       </header>
 
-      {canEdit && <form className="quick-check" onSubmit={(e) => void handleQuickSubmit(e)}>
+      {canCheck && <form className="quick-check" onSubmit={(e) => void handleQuickSubmit(e)}>
         <label className="field quick-check-field">
           <Search size={16} aria-hidden="true" />
           <input
@@ -177,15 +181,16 @@ export function OverviewView({
             spellCheck={false}
           />
         </label>
-        <label className="checkbox">
+        {canEdit && <label className="checkbox">
           <input type="checkbox" checked={trackQuick} onChange={(e) => setTrackQuick(e.target.checked)} />
           Add to watchlist
-        </label>
+        </label>}
         <button type="submit" className="btn btn-primary" disabled={quickBusy}>
           {quickBusy && <RefreshCw size={14} className="spin" />}
           {quickBusy ? 'Checking…' : 'Inspect package'}
         </button>
       </form>}
+      {canCheck && checkNote && <p className="muted small quota-note">{checkNote}</p>}
 
       <section className="health-panel" aria-label="Portfolio health" aria-busy={firstLoad}>
         <div className="health-summary">

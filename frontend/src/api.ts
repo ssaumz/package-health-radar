@@ -14,6 +14,12 @@ import type {
 export const AUTH_EXPIRED_EVENT = 'radar:auth-expired';
 let csrfToken = '';
 
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   if (csrfToken && init?.method && init.method !== 'GET') headers.set('X-CSRF-Token', csrfToken);
@@ -30,7 +36,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       body && typeof body === 'object' && 'detail' in body && typeof body.detail === 'string'
         ? body.detail
         : `Request failed (${response.status})`;
-    throw new Error(detail);
+    throw new ApiError(detail, response.status);
   }
   return body as T;
 }
@@ -55,7 +61,7 @@ export const login = (password: string) =>
   );
 export const logout = () => withToken(request<Session>('/api/auth/logout', { method: 'POST' }));
 
-/** Live check: uses GitHub quota and saves a snapshot, so it is owner-only. */
+/** Live check: uses GitHub quota. Saved only for the owner; both roles have daily limits. */
 export const getReport = (name: string) =>
   request<PackageReport>(`/api/package/${encodeURIComponent(name)}/check`, { method: 'POST' });
 export const getLatestReport = (name: string) =>
