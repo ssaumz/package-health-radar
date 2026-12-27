@@ -32,6 +32,8 @@ from app.external import fetch_github_discussions, fetch_json, github_repo_from_
 from app.manifests import normalize_distribution_name, package_names_from_manifest
 from app.scheduler import SCHEDULE_STOP, daily_snapshot_loop
 from app.scoring import age_days, build_evidence_links, calculate_risk_score
+from app.safeguards import decide_recommendation, neutral_headlines
+from app.summary import build_summary
 
 PACKAGE_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,199}")
 
@@ -278,6 +280,20 @@ def package_discussion_analysis(package_name: str) -> dict[str, Any]:
     started = time.monotonic()
     agent = run_discussion_agent(repo, discussions, fetch_json)
     findings, audit = validate_findings(agent["discussions"], agent["findings"])
+    assessment = build_summary(agent["summary"], findings, audit, agent["discussions"])
+    try:
+        archived = fetch_json(f"https://api.github.com/repos/{repo}").get("archived")
+    except HTTPException:
+        archived = None  # unconfirmed, which is neither archived nor healthy
+    findings = neutral_headlines(findings, agent["discussions"], repo)
+    recommendation = decide_recommendation(
+        agent["recommendation"],
+        archived=archived,
+        classifiers=pypi.get("info", {}).get("classifiers") or [],
+        findings=findings,
+        discussions=agent["discussions"],
+        repo=repo,
+    )
     latency_ms = int((time.monotonic() - started) * 1000)
     provider, model = agent["provider_model"]
     checked_at = datetime.now(timezone.utc).isoformat()
@@ -291,14 +307,14 @@ def package_discussion_analysis(package_name: str) -> dict[str, Any]:
         connection.execute(
             "INSERT INTO discussion_agent_runs(package_name, repository, summary, recommendation, tools_json, provider, model, latency_ms, checked_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (pkg_name, repo, agent["summary"], agent["recommendation"], json.dumps(agent["tool_trace"]), provider, model, latency_ms, checked_at),
+            (pkg_name, repo, assessment, recommendation, json.dumps(agent["tool_trace"]), provider, model, latency_ms, checked_at),
         )
     return {
         "repository": f"https://github.com/{repo}",
         "discussions_reviewed": len(agent["discussions"]),
         "findings": findings,
-        "assessment": agent["summary"],
-        "recommendation": agent["recommendation"],
+        "assessment": assessment,
+        "recommendation": recommendation,
         "tool_trace": agent["tool_trace"],
         "evidence_validation": audit,
         "provider": provider,
