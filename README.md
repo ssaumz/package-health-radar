@@ -11,7 +11,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-4c6b57)](LICENSE)
 
-[**Live demo**](https://package-health-radar.vercel.app/) · [**GitHub repository**](https://github.com/ssaumz/package-health-radar) · [**Run it yourself**](#installation-and-local-setup)
+[**Live demo**](https://package-health-radar.vercel.app/) · [**Run it yourself**](#installation-and-local-setup)
 
 </div>
 
@@ -37,19 +37,11 @@ The landing page, both dashboards and the health report come from the [deployed 
 <table>
   <tr>
     <td width="50%" valign="top"><img src="docs/screenshots/landing.webp" width="100%" alt="Landing page with the headline and a preview of the dashboard"><br><sub><b>Landing page.</b> Open the demo or check real packages.</sub></td>
-    <td width="50%" valign="top"><img src="docs/screenshots/projects.webp" width="100%" alt="Two sample projects with their dependencies grouped and scored"><br><sub><b>Projects.</b> Dependencies grouped by the file they came from.</sub></td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><img src="docs/screenshots/dashboard-demo.webp" width="100%" alt="Demo dashboard with risk scores for fictional packages"><br><sub><b>Demo mode.</b> The dashboard on fictional sample data.</sub></td>
     <td width="50%" valign="top"><img src="docs/screenshots/dashboard-live.webp" width="100%" alt="Live mode package search with the daily check allowance, before any checks"><br><sub><b>Live mode.</b> Real package search, before the first check.</sub></td>
   </tr>
   <tr>
     <td width="50%" valign="top"><img src="docs/screenshots/score-report.webp" width="100%" alt="Live health report for the requests package, scoring 12 out of 100 with its signals and source links"><br><sub><b>Health report.</b> A live check of <code>requests</code>, captured December 2026.</sub></td>
     <td width="50%" valign="top"><img src="docs/screenshots/ai-investigation.webp" width="100%" alt="Sample AI investigation with a recommendation, a quotation and a source link"><br><sub><b>AI investigation.</b> A sample report with a checked quotation.</sub></td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><img src="docs/screenshots/score-history.webp" width="100%" alt="Sample score history rising over five checks"><br><sub><b>History.</b> How a score changes between saved checks.</sub></td>
-    <td width="50%" valign="top"><img src="docs/screenshots/research-data.webp" width="100%" alt="Research page listing datasets and their row counts"><br><sub><b>Research and data.</b> Offline datasets, separate from live scoring.</sub></td>
   </tr>
 </table>
 
@@ -441,22 +433,6 @@ These are gaps already identified in the research pipeline, not committed releas
 
 The offline experiments (`scripts/train_baseline.py`, `scripts/train_lightgbm.py` and the `scripts/evaluate_*` scripts) do not affect live scores.
 
-## Contributors
-
-<table>
-  <tr>
-    <td width="50%" align="center" valign="top">
-      <a href="https://github.com/Shashankdotio"><img src="https://avatars.githubusercontent.com/u/88132226?v=4&s=160" width="80" alt="Shashank"></a><br>
-      <b><a href="https://github.com/Shashankdotio">Shashank</a></b><br>
-      <sub>Interface redesigns and demo mode, AI evidence safeguards, authentication and visitor quotas, GitHub request pacing, and the Vercel deployment.</sub>
-    </td>
-    <td width="50%" align="center" valign="top">
-      <a href="https://github.com/ssaumz"><img src="https://avatars.githubusercontent.com/u/146360461?v=4&s=160" width="80" alt="Saumya Poojari"></a><br>
-      <b><a href="https://github.com/ssaumz">Saumya Poojari</a></b><br>
-      <sub>Initial application and React dashboard, the tool-using AI agent, research datasets, ML and LLM evaluations, and the first tests and CI.</sub>
-    </td>
-  </tr>
-</table>
 
 ## License
 
