@@ -1,316 +1,463 @@
+<div align="center">
+
 # Package Health Radar
 
-An end-to-end Python dependency health monitoring app combining live PyPI/GitHub signals, a transparent 0–100 heuristic risk score, project-grouped watchlists, a React + TypeScript dashboard, an on-demand tool-using AI maintenance investigator, an MCP server, and a reproducible ML research pipeline.
+**A Python dependency maintenance monitor that helps you spot packages that might need closer attention, before maintenance problems become bigger issues.**
 
-> **Early warning, not an oracle:** Live scores are transparent rule-based indicators linking back to public source evidence. Historical ML experiments and AI discussion reviews are kept strictly separate for human review.
+[![CI](https://github.com/ssaumz/package-health-radar/actions/workflows/ci.yml/badge.svg)](https://github.com/ssaumz/package-health-radar/actions/workflows/ci.yml)
+![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![React 18](https://img.shields.io/badge/React-18-20232A?logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-4c6b57)](LICENSE)
 
-![CI](https://github.com/ssaumz/package-health-radar/actions/workflows/ci.yml/badge.svg)
+[**Live demo**](https://package-health-radar.vercel.app/) · [**GitHub repository**](https://github.com/ssaumz/package-health-radar) · [**Run it yourself**](#installation-and-local-setup)
 
-It answers one question for Python developers: *which of my dependencies might need a closer look?* Each score links back to the public evidence behind it.
+</div>
 
-## Demo mode and live mode
+## Why it exists
 
-| | **Demo** (default on the hosted site) | **Live** (needs the backend) |
+Your project depends on code other people maintain. When one of those packages stops being looked after, nothing breaks right away. The problems show up later: a security fix that never arrives, no support for a new Python version, or a bug report that sits unanswered while you are blocked by it. Replacing a dependency is much easier when you have time to plan it.
+
+The warning signs are usually public, but scattered across PyPI, GitHub releases, commit history, pull requests and issue threads. Package Health Radar brings them together:
+
+| Source or method | What it adds |
+| --- | --- |
+| **PyPI** | Package details, the linked repository and any "inactive" status |
+| **GitHub activity** | Archive status, releases, commits, stale pull requests and unanswered issues |
+| **Transparent scoring** | A 0–100 heuristic risk score from fixed rules, with a source link for each signal |
+| **AI-assisted discussion review** | An optional read of public issues, showing quotes checked against their source |
+
+A higher score means more warning signs. It is a prompt to look closer, not a verdict.
+
+## Screenshots
+
+The landing page, both dashboards and the health report come from the [deployed site](https://package-health-radar.vercel.app/); the rest from a local run. Screens marked **Demo · Sample data** show fictional `demo-` packages.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/screenshots/landing.webp" width="100%" alt="Landing page with the headline and a preview of the dashboard"><br><sub><b>Landing page.</b> Open the demo or check real packages.</sub></td>
+    <td width="50%" valign="top"><img src="docs/screenshots/projects.webp" width="100%" alt="Two sample projects with their dependencies grouped and scored"><br><sub><b>Projects.</b> Dependencies grouped by the file they came from.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/screenshots/dashboard-demo.webp" width="100%" alt="Demo dashboard with risk scores for fictional packages"><br><sub><b>Demo mode.</b> The dashboard on fictional sample data.</sub></td>
+    <td width="50%" valign="top"><img src="docs/screenshots/dashboard-live.webp" width="100%" alt="Live mode package search with the daily check allowance, before any checks"><br><sub><b>Live mode.</b> Real package search, before the first check.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/screenshots/score-report.webp" width="100%" alt="Live health report for the requests package, scoring 12 out of 100 with its signals and source links"><br><sub><b>Health report.</b> A live check of <code>requests</code>, captured December 2026.</sub></td>
+    <td width="50%" valign="top"><img src="docs/screenshots/ai-investigation.webp" width="100%" alt="Sample AI investigation with a recommendation, a quotation and a source link"><br><sub><b>AI investigation.</b> A sample report with a checked quotation.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/screenshots/score-history.webp" width="100%" alt="Sample score history rising over five checks"><br><sub><b>History.</b> How a score changes between saved checks.</sub></td>
+    <td width="50%" valign="top"><img src="docs/screenshots/research-data.webp" width="100%" alt="Research page listing datasets and their row counts"><br><sub><b>Research and data.</b> Offline datasets, separate from live scoring.</sub></td>
+  </tr>
+</table>
+
+## How it works
+
+1. **Search** for a Python package by name.
+2. **Retrieve** its information from PyPI, then from the GitHub repository that PyPI links to.
+3. **Analyze** the maintenance signals.
+4. **Score** them from 0 to 100 using fixed rules. No AI is involved in the score.
+5. **Show the evidence**, with the points each signal added and links to check them.
+6. **Investigate** (optional): an AI agent reads public GitHub issue threads.
+7. **Present** verified quotations, plain-language explanations and source links.
+
+### Demo mode and Live mode
+
+| | Demo | Live |
 | --- | --- | --- |
-| Data | **Sample data**: fictional `demo-` packages bundled with the site | Real PyPI and GitHub results |
-| Backend, keys, sign-in | None | Backend required; keys stay on the server |
-| Network calls | None | Only to your backend |
-| What you can do | Explore the dashboard, reports, history charts, projects and sample investigations | Check packages and run AI investigations within daily limits; the owner manages the watchlist |
+| Data | Fictional sample packages bundled with the site | Real PyPI and GitHub information |
+| Needs a backend or keys | No | A backend; keys stay on the server |
+| Good for | Exploring every screen, including a guided tour | Checking real packages |
 
-The site opens on a landing page that shows the dashboard and a small working example of how a score adds up. **Explore the demo** enters the app and, on a first visit, starts a six-step guided tour of the search, a report, an AI investigation and the projects; **Take the tour** in the top-right menu replays it. The demo works without a backend.
+The hosted site opens in Demo mode. A copy served by your own backend opens in Live mode. Sample results are always labelled, and Live mode never substitutes them when a request fails.
 
-Every demo screen carries a **Demo · Sample data** label. Sample scores are calculated by the real scoring rules from invented inputs, and the sample investigations pass through the real quote validation, but **none of it describes a real project**. Evidence links in the demo open invented **sample source** pages inside the app, never the web. Live mode never falls back to sample data: if the server cannot be reached it says so and offers the demo.
+### How the score adds up
 
-Demo mode is chosen with `?mode=demo#/app`, live with `?mode=live#/app`. App screens have their own addresses: `#/app`, `#/app/projects` and `#/app/research`. Every opened report has one too, such as `#/app/package/<name>` or `#/app/projects/package/<name>/history`, so the browser's Back button closes it. Opening an address reads saved data only and never starts a check. To regenerate the samples run `python scripts/build_demo_data.py`.
+> **The score is a heuristic.** It is not a probability of abandonment or a guarantee about future maintenance. A stable, finished library can score high, and a troubled project can score low.
 
-## Architecture
+| Signal | Condition | Points |
+| --- | --- | ---: |
+| Published status | GitHub repository archived, or PyPI classifier says inactive | +60 |
+| Latest GitHub release | Over 2 years old / over 1 year old | +40 / +25 |
+| Commits in the last year (latest 100 examined) | None / fewer than 5 / fewer than 20 | +35 / +20 / +8 |
+| Stale open pull requests (no update in 90 days) | At least 3, and at least 25% of open PRs | +12 |
+| Unanswered stale issues (no comments, no update in 90 days) | At least 3, and at least 20% of open issues | +8 |
 
-```mermaid
-flowchart LR
-    UI["React + TS Dashboard\n(Overview · Projects · Research)"] --> API["FastAPI App\n(app/main.py)"]
-    Classic["Classic Page\n(/classic)"] --> API
-    MCP["MCP Client\n(stdio)"] --> MCPS["MCP Server\n(app/mcp_server.py)"]
+The total is capped at 100: **0–29** few signals, **30–59** some signals, **60 or more** needs review. A missing GitHub release is shown as unknown and adds nothing. The rules are in [`app/scoring.py`](app/scoring.py).
 
-    API --> DB[("SQLite\npackage_health.db")]
-    API --> Scoring["Scoring & Evidence\n(app/scoring.py)"]
-    API --> Manifests["Manifest Parser\n(app/manifests.py)"]
-    API --> Scheduler["Daily Scheduler\n(app/scheduler.py)"]
-    API --> Agent["AI Discussion Agent\n(app/agent.py)"]
-    API --> External["PyPI & GitHub API\n(app/external.py)"]
-    MCPS --> Agent
-    Agent --> External
-    Agent --> LLM["Groq / OpenAI / Ollama"]
-    Dataset["Dataset & Research\n(app/dataset.py)"] --> DB
-    API --> Dataset
-```
+## AI investigation and model selection
 
-## Key Features
+Numbers show *that* activity has slowed, not *why*. A maintainer may have written "we are archiving this" or "looking for a new maintainer" in an issue, and the investigator looks for statements like that.
 
-- **Package Search** — The overview opens with package search. In the demo it finds the sample packages; live, it checks any PyPI package, with popular suggestions, inline progress and errors, and the results of your current visit. The owner can add a package to the watchlist with or without checking it. Without permission to run checks, search opens reports that are already saved.
-- **Overview** — Names the packages that need review, a watchlist grouped by risk, a risk score distribution with clickable portfolio stats, risk/alert/project filters, sorting, score delta indicators (`+24` / `-8`), inline re-check/remove actions, and sequential batch checks with progress bar and cancel control.
-- **Slide-over Package Drawer** — Loads instantly from the latest saved snapshot (`GET /api/package/{name}/latest`) with a **Re-check live** action, Track/Untrack toggle, and three tabs:
-  - **Signals & evidence** — How the score adds up (for example `40 + 20 = 60`), with the points each signal added. Reports saved before points were recorded show no sum until re-checked. Covers archive/inactive status, release age, commit activity, stale open PRs, and unanswered stale issues, each linked to PyPI and filtered GitHub views.
-  - **History** — Trend chart and table of saved snapshots. Public visitors' checks are never saved on the server; they are listed for the current browser tab only.
-  - **AI investigation** — On-demand runs of the bounded tool-using agent (`POST /api/package/{name}/discussions`) showing a summary, what to do next, and each verified quote with why it may matter and a source link. The summary and recommendation are built by rules from verified quotes; the model adds only a filtered, labelled explanation of each thread. Agent steps are folded away.
-- **Project Groups** — Drag-and-drop import for `requirements.txt` and `pyproject.toml` (PEP 621, Poetry, `dependency-groups`) without installing packages. Shared dependencies keep a single watchlist entry; project cards display health distribution bars, average scores, one-click project checks, and safe group deletion.
-- **Research & Data Hub** — Surfaces the live watchlist training dataset (plus CSV download), historical backfill stats, Top PyPI cohort collection progress, and the real discussion benchmark confusion matrix.
-- **Daily Background Checks & Alerts** — While the backend is running, checks tracked packages once every 24 hours, raising alerts when scores hit `>= 60` or jump by `>= 20` points between checks.
-- **MCP Server** — Exposes the same read-only repository inspection, issue search, and issue thread reading tools over stdio via `python -m app.mcp_server`.
+### What the investigator does
 
-## Quickstart
+- Starts from a few recently updated issues in the package's repository.
+- Uses three read-only tools: inspect the repository, search issues, and read an issue with up to five comments.
+- Stops after at most **4 model calls** and **6 tool runs**.
 
-### 1. Backend setup
+It reads issues and their comments, not pull request text or GitHub Discussions.
 
-Requires Python 3.10+.
+### How it is kept honest
+
+- **Quotes are checked.** A quotation is shown only if it appears word for word in the text fetched from GitHub. Anything else is discarded.
+- **Conclusions come from rules.** The headline and recommendation are built from verified quotes and repository facts. "Consider alternatives" requires an archived repository, an inactive PyPI classifier, or a clear statement from a maintainer.
+- **Explanations are labelled.** The model's plain-language note on each quote is filtered and marked as unverified.
+- **Weak evidence stays inconclusive.** The report says "Not enough evidence to draw a conclusion" rather than inventing one. Only some threads are read, so finding no concern is not proof there is none.
+- **Issue text is untrusted.** The model is told to treat it as data, never as instructions.
+
+A matching quote proves the words exist, not that they have been interpreted correctly. Follow the source link.
+
+### Default provider and model
+
+**Groq** with **`openai/gpt-oss-20b`**. It suits this job for practical reasons:
+
+- **Speed:** an investigation makes several calls in sequence, and Groq serves this [model](https://console.groq.com/docs/model/openai/gpt-oss-20b) quickly.
+- **Capability:** it supports the tool calling the agent relies on.
+- **Cost:** it can be used on Groq's free plan, within that plan's [rate limits](https://console.groq.com/docs/rate-limits).
+
+This is not a claim that it outperforms other models. Self-hosted copies can switch with `LLM_PROVIDER`:
+
+| `LLM_PROVIDER` | Default model | Key |
+| --- | --- | --- |
+| `groq` (default) | `openai/gpt-oss-20b` | `GROQ_API_KEY` |
+| `openai` | `gpt-4.1-mini` | `OPENAI_API_KEY` |
+| `ollama` (runs locally) | `qwen2.5:7b` | none |
+
+The model you choose must support tool calling.
+
+## Rate limiting and resource protection
+
+The public site runs on shared free-tier API resources. Without limits, a few visitors could use up the day's quota for everyone else. These limits keep it reliable and free to use.
+
+| Per UTC day (defaults) | Live checks | AI investigations |
+| --- | ---: | ---: |
+| Per visitor | 3 | 2 |
+| Per IP address | 6 | 3 |
+| All public visitors together | 30 | 8 |
+| Signed-in owner (self-hosted only) | 20 | 2 |
+| Overall, visitors and owner | — | 10 |
+
+A request must fit every limit that applies to it. Days reset at 00:00 UTC, and the numbers come from [`app/limits.py`](app/limits.py).
+
+- **Charged up front.** Allowance is taken before any GitHub or model call and is not refunded if the request then fails.
+- **Shared in production.** The hosted site counts usage in Upstash Redis, so all server instances see the same totals. If the store cannot be reached, live requests pause instead of running unlimited. A self-hosted copy counts in SQLite.
+- **One investigation at a time**, and at most two public checks at once per server process. Each IP address gets 20 package lookups per 10 minutes.
+- **Clear errors.** A reached app limit returns HTTP 429 (`app_quota`) with the reset time. An exhausted AI provider returns HTTP 503 (`provider_rate_limited`), with a retry time when the provider gives one.
+
+<details>
+<summary><b>How provider rate limits are handled</b></summary>
+
+- **AI provider:** waits for the token window to reset when the wait is short, retries a 429 at most twice, and never waits more than 120 seconds in total during one investigation.
+- **GitHub:** all server requests pass through one [coordinator](app/github.py) that sends them one at a time and follows GitHub's rate-limit headers. A person's request waits at most 10 seconds before returning the retry time.
+- **Reservation:** before charging your allowance, the app reserves the GitHub requests the operation could need, so it does not start work it cannot finish.
+
+</details>
+
+## Bring your own keys
+
+| | Hosted public demo | Self-hosted copy |
+| --- | --- | --- |
+| Credentials | Configured centrally by the project | Your own, in your local `.env` |
+| Quota | Shared with other visitors | Your own provider quotas |
+| Saved watchlist and projects | No | Yes, for the signed-in owner |
+
+Running your own copy gives you control over usage, independent provider quotas, no competition with public visitors, and your choice of supported AI provider. Your provider's terms and limits still apply. The hosted website has **no** screen for entering API keys.
+
+- **Groq key:** [create one](https://console.groq.com/keys) · [quickstart](https://console.groq.com/docs/quickstart)
+- **GitHub token:** [how to create a personal access token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) (read-only access to public repositories is enough)
+
+> **Your own copy has app limits too.** The signed-in owner's 20 checks and 2 investigations a day are fixed in the code, and `TOTAL_DAILY_AI_LIMIT` (10) covers everyone. For more, set `VISITOR_SECRET`, stay signed out, and raise the `VISITOR_DAILY_*`, `IP_DAILY_*`, `PUBLIC_DAILY_*` and `TOTAL_DAILY_AI_LIMIT` values. Signed-out results are not saved on the server.
+
+## Installation and local setup
+
+### Prerequisites
+
+- [Python](https://www.python.org/downloads/) 3.10 or newer
+- [Node.js](https://nodejs.org/) 22.6 or newer (includes npm)
+- [Git](https://git-scm.com/downloads)
+
+### 1. Clone the repository
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt   # requirements-research.txt adds the ML scripts and MCP server
-cp .env.example .env        # Every value is optional; see Configuration
+git clone https://github.com/ssaumz/package-health-radar.git
+cd package-health-radar
 ```
 
-### 2. Build the React + TypeScript dashboard
+### 2. Install backend dependencies
 
-Requires Node.js 22.6+ (the frontend tests use it).
+**macOS and Linux**
 
 ```bash
-cd frontend
-npm install
-npm run build
-cd ..
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
 ```
 
-### 3. Start the app
+**Windows (PowerShell)**
+
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+In Command Prompt, activate with `.venv\Scripts\activate.bat` and copy with `copy .env.example .env`. If PowerShell blocks activation, run `Set-ExecutionPolicy -Scope Process RemoteSigned` first.
+
+### 3. Install frontend dependencies
+
+```bash
+npm ci --prefix frontend
+```
+
+### 4. Configure `.env`
+
+```ini
+# For AI investigations
+GROQ_API_KEY=your_groq_key
+# For live checks (strongly recommended)
+GITHUB_TOKEN=your_github_token
+# Owner sign-in, 12 characters or more
+OWNER_PASSWORD=choose_a_long_password
+# Optional: allow signed-out checks, 32 random characters or more
+VISITOR_SECRET=
+```
+
+**Set `OWNER_PASSWORD` or `VISITOR_SECRET`.** With neither, the app is read-only and cannot run live checks. To generate a secret:
+
+```bash
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+`.env` is ignored by Git. Values in it override variables already set in your shell.
+
+### 5. Build and start
+
+```bash
+npm run build --prefix frontend
+```
+
+```bash
+uvicorn app.main:app
+```
+
+Open **http://127.0.0.1:8000**. Sign in from the menu at the top right to use owner features. Interactive API documentation is at http://127.0.0.1:8000/docs.
+
+### Frontend hot reload
+
+Run the backend with reload in one terminal:
 
 ```bash
 uvicorn app.main:app --reload
 ```
 
-Open:
-- **http://127.0.0.1:8000/** — Integrated React + TypeScript dashboard (also at `/dashboard`)
-- **http://127.0.0.1:8000/classic** — Original single-page view. Its functions are now in the main app, which no longer links to it
-- **http://127.0.0.1:8000/docs** — Interactive OpenAPI docs
-
-For frontend hot-reload during development, keep FastAPI running on port `8000` and run `npm run dev` inside `frontend/` (`http://127.0.0.1:5173`).
-
-## Why the public site has limits
-
-The public deployment uses one shared free-tier Groq key and one GitHub token. Allowances are deliberately small so the site stays free and no single visitor can use everything up. When they run out, the app says so; it never shows sample results in their place. For more capacity and your own control, run your own copy with your own keys. Your provider's quotas, limits and terms still apply. The public site never asks visitors for API keys.
-
-## Self-hosting
-
-**You need:** Python 3.10+, Node.js 22.6+, Git, a [Groq API key](https://console.groq.com/keys) and a [GitHub token](https://github.com/settings/personal-access-tokens) with read-only access to public repositories.
+In a second terminal, start Vite and open **http://127.0.0.1:5173**:
 
 ```bash
-git clone https://github.com/ssaumz/package-health-radar.git
-cd package-health-radar
-python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-cp .env.example .env
-npm ci --prefix frontend
+npm run dev --prefix frontend
 ```
 
-Set these in `.env`:
+### What works without keys
 
-```bash
-GROQ_API_KEY=            # your Groq key
-GITHUB_TOKEN=            # your GitHub token
-LLM_PROVIDER=groq
-GROQ_MODEL=openai/gpt-oss-20b
-OWNER_PASSWORD=          # 12+ characters: unlimited-by-visitor-rules owner access
-VISITOR_SECRET=          # optional, 32+ random characters: lets signed-out visitors run checks
-```
-
-Then build and run. The API and dashboard are served together at http://127.0.0.1:8000.
-
-```bash
-npm run build --prefix frontend
-uvicorn app.main:app
-```
-
-For live reload, run `uvicorn app.main:app --reload` and, in a second terminal, `npm run dev --prefix frontend` (http://127.0.0.1:5173). Daily allowances still apply locally, including to the owner; raise them with the `*_LIMIT` variables below.
-
-## Deploying to Vercel
-
-One Vercel project serves both parts, configured by [`vercel.json`](vercel.json) with [Vercel Services](https://vercel.com/docs/services) (in beta): `web` is the Vite site in `frontend/`, and `api` is the FastAPI app, which receives `/api/*` on the same origin. Vercel Hobby is for non-commercial use.
-
-**1. Project settings**
-
-| Setting | Value |
+| Feature | Requirement |
 | --- | --- |
-| Root Directory | the repository root (leave empty) |
-| Framework Preset | Services |
-| Build, output and install commands | leave unset; `vercel.json` and framework detection handle them |
+| Demo mode (`http://127.0.0.1:8000/?mode=demo#/app`) | None |
+| Research page, watchlist editing, manifest import | No API keys (changes need owner sign-in) |
+| Live checks as owner | `OWNER_PASSWORD`; works without `GITHUB_TOKEN` at GitHub's much lower anonymous limits |
+| Live checks signed out | `VISITOR_SECRET` and `GITHUB_TOKEN` |
+| AI investigations | `GROQ_API_KEY` (or another provider), plus owner or visitor access as above |
 
-If you deployed the earlier demo with Root Directory `frontend`, change it to the repository root.
+## Features
 
-**2. Add a free Upstash Redis store.** In the project, open Storage, choose Upstash for Redis on its **Free** plan, and connect it. It sets `KV_REST_API_URL` and `KV_REST_API_TOKEN` (`UPSTASH_REDIS_REST_URL` / `_TOKEN` also work). Serverless instances share no memory or disk, so allowances and the one-at-a-time lock live there. **Without it, live checks and investigations stay switched off**; the demo still works.
+- **Package search** for any PyPI package that links to a GitHub repository
+- **Reports** with a score breakdown, evidence links and saved history
+- **Watchlist** with risk grouping, filters, sorting and batch checks (owner)
+- **Projects** imported from `requirements.txt` or `pyproject.toml`, without installing anything (owner)
+- **Daily checks** while your server is running, with alerts at a score of 60 or a rise of 20 points
+- **MCP server** that exposes the investigator's read-only tools to compatible clients
 
-**3. Environment variables**
+## Technology stack and architecture
 
-| Variable | Required | Secret |
-| --- | --- | --- |
-| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | yes (added by step 2) | yes |
-| `VISITOR_SECRET` (`python -c "import secrets; print(secrets.token_hex(32))"`) | yes | yes |
-| `GROQ_API_KEY` (use a free-plan key so it cannot be billed) | yes, for AI | yes |
-| `GITHUB_TOKEN` | yes | yes |
-| `LLM_PROVIDER=groq`, `GROQ_MODEL=openai/gpt-oss-20b` | optional (these are the defaults) | no |
-| `*_LIMIT` variables below | optional | no |
-| `ALLOWED_ORIGINS` | only if requests are refused with "Request origin is not allowed" | no |
+| Technology | Role |
+| --- | --- |
+| **Python** | Backend language: scoring, data collection, research scripts |
+| **FastAPI** (with Uvicorn) | HTTP API; also serves the built dashboard locally |
+| **React 18 + TypeScript** | Landing page and dashboard, with type checking |
+| **Vite** | Frontend development server and production build |
+| **PyPI JSON API** | Package metadata, classifiers and repository link |
+| **GitHub REST API** | Repository activity and issue threads |
+| **Groq** | Default model provider for investigations |
+| **SQLite** | Local watchlist, projects, history and quota counts |
+| **Upstash Redis** | Shared quota counts and the investigation lock on Vercel |
+| **MCP** | Optional stdio server for the same repository tools |
 
-Do not prefix any of these with `VITE_`: that would publish them in the browser. Leave `OWNER_PASSWORD` and `TRUSTED_PROXY_HOPS` unset.
-
-**4. Deploy**, then open the site, choose **Check real packages**, and run one check and one investigation.
-
-### How the hosted version differs
-
-- **No owner sign-in, watchlist or projects.** They need lasting storage, so they are for self-hosted copies.
-- **Nothing is saved on the server.** A visitor's checks and investigations are kept in their browser tab (session storage) until it is closed.
-- **No daily background checks.**
-- An investigation has 240 seconds (`INVESTIGATION_TIMEOUT_SECONDS`); the function is limited to 300.
-- It reads repository issues and their comments, not pull request or GitHub Discussions text.
-
-## Project Structure
-
-```text
-app/                 # FastAPI backend: routes, scoring, GitHub client, scheduler, auth, quotas, AI agent
-frontend/            # React 18 + TypeScript + Vite dashboard
-├── src/landing/     # Landing page, in the app's own look, fed by the sample data
-├── src/tour/        # Guided tour
-├── src/demo/        # Bundled sample data and the offline request handler
-└── tests/           # Demo, routing, tour and backend-unavailable tests
-scripts/             # Demo data generator, historical backfill, ML baselines, LLM evals
-datasets/            # Curated cohorts, historical CSV, eval fixtures
-docs/                # Maintenance outcome definitions
-tests/               # Offline pytest suite
+```mermaid
+flowchart LR
+    User([You]) --> UI["React dashboard"]
+    UI -- "Live mode" --> API["FastAPI backend"]
+    UI -. "Demo mode" .-> Sample[("Bundled sample data")]
+    API --> PyPI["PyPI API"]
+    API --> GitHub["GitHub API"]
+    API --> Score["Scoring rules"]
+    API -- "on request" --> Agent["AI investigator"]
+    Agent --> GitHub
+    Agent --> LLM["Groq (default)"]
+    API --> Store[("SQLite locally<br/>Upstash Redis quotas on Vercel")]
 ```
 
-## Configuration (`.env`)
+To use the MCP server, install the extra dependencies and start it over stdio:
 
-Copy `.env.example` to `.env` (`.env` is Git-ignored — never commit real keys). On a host, set the same names as environment variables. **Secrets** are marked 🔒:
-
-| Variable | Purpose |
-| --- | --- |
-| `GITHUB_TOKEN` 🔒 | Raises GitHub API rate limits (recommended for batch checks and historical backfill; read-only public access is enough). |
-| `LLM_PROVIDER` | `groq` (default), `openai`, or `ollama` for the on-demand discussion agent. |
-| `GROQ_API_KEY` 🔒 / `GROQ_MODEL` | Groq API configuration (default model: `openai/gpt-oss-20b`). |
-| `OPENAI_API_KEY` 🔒 / `OPENAI_MODEL` | OpenAI API configuration (default model: `gpt-4.1-mini`). |
-| `OLLAMA_BASE_URL` / `OLLAMA_MODEL` | Local OpenAI-compatible Ollama configuration (default: `http://127.0.0.1:11434/v1`, `qwen2.5:7b`). |
-| `PACKAGE_RADAR_DB` | Optional override for the SQLite database path (defaults to `package_health.db`). |
-| `OWNER_PASSWORD` 🔒 | Enables owner sign-in (12+ characters). |
-| `VISITOR_SECRET` 🔒 | Enables visitor checks and investigations (32+ characters). |
-| `ALLOWED_ORIGINS` | The dashboard's URL when it is hosted apart from the backend. |
-| `TRUSTED_PROXY_HOPS` | Reverse proxies whose `X-Forwarded-For` entry is trusted (default `0`). |
-| `SCHEDULER_ENABLED` | `false` stops background checks (default `true`). |
-| `VISITOR_DAILY_AI_LIMIT` / `VISITOR_DAILY_CHECK_LIMIT` | Per visitor per UTC day (2 / 3). |
-| `IP_DAILY_AI_LIMIT` / `IP_DAILY_CHECK_LIMIT` | Per network address (3 / 6). |
-| `PUBLIC_DAILY_AI_LIMIT` / `PUBLIC_DAILY_CHECK_LIMIT` | All visitors together (8 / 30). |
-| `TOTAL_DAILY_AI_LIMIT` | Every investigation, owner included (10). |
-| `INVESTIGATION_TIMEOUT_SECONDS` | Longest investigation (240). |
-
-LLM calls run **only** when you click **Run investigation** — never during daily checks.
-
-## Access control
-
-Anyone can read the dashboard. Managing the watchlist and projects, imports and saved results require the owner to sign in.
-
-- Set `OWNER_PASSWORD` (12+ characters) in `.env` for owner access.
-- Set `VISITOR_SECRET` (32+ random characters) to let visitors run demo checks and investigations. Without it they can only read. Demo checks also need `GITHUB_TOKEN`.
-- **Visitor results are returned to that visitor only and are never saved.**
-- Set `ALLOWED_ORIGINS` only when the frontend is served from another origin, and `TRUSTED_PROXY_HOPS` only for reverse proxies you control.
-- When self-hosting, sessions, the AI lock and the lookup throttle are held in memory, so run one server process; daily quotas are stored in SQLite. On Vercel, quotas, lock and throttle are in Upstash Redis.
-
-| Per UTC day | Live checks | AI investigations |
-| --- | --- | --- |
-| Visitor | 3 | 2 |
-| IP address | 6 | 3 |
-| All visitors | 30 | 8 |
-| Owner | 20 | 2 |
-| Everyone, owner included | | 10 |
-
-Quotas are charged before any GitHub or model call and are not refunded on failure. Defaults are in [app/limits.py](app/limits.py). Days reset at 00:00 UTC. A refused request returns HTTP 429 with `code: "app_quota"` and `reset_at`; a provider limit returns HTTP 503 with `code: "provider_rate_limited"`.
-
-## GitHub limits and daily checks
-
-- All GitHub requests in the server go through one coordinator ([app/github.py](app/github.py)): one request at a time, waiting only when GitHub's rate-limit headers or a failed response say so.
-- Before any quota is charged, each operation reserves its GitHub requests (a check 3 + 3; an investigation at most 20 core and 6 search, with 6 tool runs). Unused reservations are released.
-- A daily run ends as `completed` or `completed_with_failures`; `/api/status` reports this in `daily_run`.
-- A person's request waits at most 10 seconds, then fails with the time to retry. No quota is charged if the budget is already known to be spent.
-- Daily checks leave part of each limit free for visitors. Progress is saved per package; a failure is retried up to 3 times, and the run counts as complete only when every package succeeds.
-- Run one server process. The rate-limit state and the scheduler lock are in memory.
-
-## Key API Endpoints
-
-| Method | Path | Description |
-| --- | --- | --- |
-| `GET` | `/api/health` | Basic server health check |
-| `GET` | `/api/status` | Non-secret config status and local DB counts |
-| `POST` | `/api/package/{name}/check` | Live PyPI + GitHub check, quota limited; saved only for the owner |
-| `GET` | `/api/package/{name}/latest` | Instant report from the latest saved snapshot (`cached: true`) |
-| `GET` | `/api/history/{name}` | Last 30 saved risk score snapshots |
-| `POST` | `/api/package/{name}/discussions` | Run the AI investigator; quota limited, saved only for the owner |
-| `GET` | `/api/discussion-history/{name}` | Last 10 saved AI discussion reviews and tool traces |
-| `GET` | `/api/tracked` | Watchlist with latest score, delta, level, and alert |
-| `POST` / `DELETE` | `/api/tracked/{name}` | Add or remove a package from the watchlist |
-| `POST` | `/api/import-manifest` | Parse and import `requirements.txt` or `pyproject.toml` into a project |
-| `GET` | `/api/projects` | Project groupings and unassigned watchlist packages |
-| `DELETE` | `/api/projects/{project_name}` | Delete a project group (keeps shared packages tracked) |
-| `GET` | `/api/dataset/summary` | Live watchlist training dataset summary |
-| `GET` | `/api/dataset/training.csv` | Download labeled watchlist rows as CSV |
-| `GET` | `/api/research/summary` | Local historical dataset, cohort, and benchmark metrics |
-
-## AI Investigator & MCP Server
-
-The report's **Run investigation** action runs a read-only agent limited to 4 model calls scoped strictly to the selected repository:
-1. `inspect_repository` — archived flag, latest push date, recent releases and commits.
-2. `search_issues` — search public issues for maintenance topics.
-3. `read_issue_thread` — read an issue and up to five recent comments.
-
-Every quote returned by the model is checked verbatim against fetched source text before display (`validate_findings`).
-
-Run the same tools over stdio for compatible MCP clients:
+```bash
+pip install -r requirements-research.txt
+```
 
 ```bash
 python -m app.mcp_server
 ```
 
-## Research Pipeline & Evaluations
+## Project structure
 
-Outcome definitions live in [docs/maintenance-outcome-definition.md](docs/maintenance-outcome-definition.md), keeping dated documented shutdown/deprecation events strictly separate from the 12-month inactivity proxy.
+```text
+app/                  FastAPI backend: routes, scoring, GitHub client, AI agent, auth, quotas
+frontend/
+  src/components/     Dashboard views and reports
+  src/landing/        Landing page
+  src/tour/           Guided tour
+  src/demo/           Sample data and the offline request handler
+  tests/              Frontend tests
+scripts/              Demo data generator, data collection, ML baselines, LLM evaluations
+datasets/             Package cohort, historical data, evaluation fixtures
+docs/                 Outcome definition and screenshots
+static/               Classic single-page view (/classic); the dashboard builds here
+tests/                Python test suite
+```
 
-- **Historical backfill:** `python scripts/backfill_historical_dataset.py` builds `datasets/package-health-historical.csv` using tracked packages plus curated deprecated/archived controls (`pycrypto`, `nose`, `pep8`, `flask-script`, `onedrivesdk`, `google-generativeai`, `boto`, `pyrogram`, `gurobipy-stubs`, `typed-ast`). Reruns reuse saved rows; pass `--refresh` to rebuild.
-- **Top PyPI cohort collector:** `python scripts/collect_package_history.py --limit 25` (or `--limit 250`) populates the resumable local SQLite store `datasets/package-history.sqlite3` from `datasets/package-cohort-top-pypi.csv`. Inspect coverage with `python scripts/analyze_package_history.py`.
-- **ML baselines:**
-  - `python scripts/train_baseline.py` — logistic regression baseline with leave-one-package-out validation.
-  - `python scripts/train_lightgbm.py` (`--target proxy` or `--target both`) — compares LightGBM against logistic regression and saves held-out predictions to `artifacts/lightgbm-heldout-predictions.csv`.
-- **LLM discussion benchmarks:**
-  - `python scripts/evaluate_discussions.py` — one-shot extractor smoke test on real/synthetic fixtures.
-  - `python scripts/evaluate_discussion_agent.py --limit 2` — evaluates the tool-using agent, saving traces and exact-quote checks to `artifacts/discussion-agent-eval-results.json` (resume with `--start`).
+## Testing
 
-## Testing & CI
-
-Install dev dependencies and run the offline test suite (no PyPI, GitHub, or LLM network calls):
+From the repository root, with the virtual environment active:
 
 ```bash
 pip install -r requirements-dev.txt
+```
+
+```bash
 python -m compileall -q app scripts
+```
+
+```bash
 python -m pytest -q
+```
+
+```bash
 npm test --prefix frontend
+```
+
+```bash
 npm run build --prefix frontend
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`) runs Python syntax compilation, `pytest`, the demo-mode tests, and the TypeScript dashboard build on every push and pull request to `main`.
+The tests need no API keys. [GitHub Actions](.github/workflows/ci.yml) runs these checks on pushes and pull requests to `main`. On macOS, LightGBM (a development dependency) may also need `brew install libomp`.
 
-## Limitations
+## Configuration reference
 
-- Snapshots stay locally in `package_health.db`, and daily checks run only while the local server is running.
-- The live 0–100 score is a transparent heuristic, not a validated abandonment probability; exploratory ML models are intentionally not wired into live scoring.
-- Monthly watchlist training rows require a full 12-month future observation window before becoming labelable.
-- Historical cohort collection does not yet capture maintainer comment/review history or past PR/issue backlogs.
-- PyPI project links can be incomplete, and unauthenticated GitHub requests are subject to rate limits.
+All settings are environment variables, usually set in `.env`. See [`.env.example`](.env.example).
+
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `GITHUB_TOKEN` | GitHub access with higher rate limits | unset |
+| `LLM_PROVIDER` | `groq`, `openai` or `ollama` | `groq` |
+| `GROQ_API_KEY`, `GROQ_MODEL` | Groq settings | model `openai/gpt-oss-20b` |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | OpenAI settings | model `gpt-4.1-mini` |
+| `OLLAMA_BASE_URL`, `OLLAMA_MODEL` | Local Ollama settings | `http://127.0.0.1:11434/v1`, `qwen2.5:7b` |
+| `OWNER_PASSWORD` | Enables owner sign-in (12+ characters); not used on Vercel | unset |
+| `VISITOR_SECRET` | Enables signed-out checks and investigations (32+ characters) | unset |
+
+<details>
+<summary><b>Server, hosting and limit settings</b></summary>
+
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `PACKAGE_RADAR_DB` | SQLite database path | `package_health.db` |
+| `SCHEDULER_ENABLED` | Daily background checks | `true` |
+| `ALLOWED_ORIGINS` | Permitted web origins, comma-separated | same host |
+| `TRUSTED_PROXY_HOPS` | Trusted reverse proxies for client IP addresses | `0` (`1` on Vercel) |
+| `INVESTIGATION_TIMEOUT_SECONDS` | Longest investigation | `240` |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Upstash Redis (`UPSTASH_REDIS_REST_*` also works) | unset |
+| `VISITOR_DAILY_CHECK_LIMIT`, `VISITOR_DAILY_AI_LIMIT` | Per visitor | `3`, `2` |
+| `IP_DAILY_CHECK_LIMIT`, `IP_DAILY_AI_LIMIT` | Per IP address | `6`, `3` |
+| `PUBLIC_DAILY_CHECK_LIMIT`, `PUBLIC_DAILY_AI_LIMIT` | All public visitors | `30`, `8` |
+| `TOTAL_DAILY_AI_LIMIT` | All investigations | `10` |
+
+</details>
+
+## Deployment overview
+
+The public site is one Vercel project with two [services](https://vercel.com/docs/services), defined in [`vercel.json`](vercel.json): the Vite frontend and the FastAPI backend, both on the same origin.
+
+<details>
+<summary><b>Deploy your own copy to Vercel</b></summary>
+
+1. Import the repository. Leave **Root Directory** empty, choose the **Services** framework preset, and leave the build and install commands unset.
+2. Under **Storage**, add **Upstash for Redis** (a free plan is available) and connect it. This sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Without it, live requests stay off.
+3. Add `VISITOR_SECRET`, `GITHUB_TOKEN` and `GROQ_API_KEY`. A free-plan Groq key avoids charges.
+4. Deploy, then run one live check and one investigation.
+
+Never prefix a secret with `VITE_`, which would publish it to browsers. Leave `OWNER_PASSWORD` unset. Vercel's Hobby plan is for non-commercial use.
+
+</details>
+
+The hosted version differs from a self-hosted one: there is no owner sign-in, watchlist, projects or daily checks, and nothing is saved on the server. Visitors' results stay in their browser tab.
+
+## Security considerations
+
+- API keys stay on the server and are never requested from visitors.
+- Writes are protected by origin and CSRF checks. Cookies are `HttpOnly` and `SameSite=Strict`.
+- Quota counters identify visitors and IP addresses by keyed hashes, not raw values.
+- The repository to read comes from PyPI metadata, never directly from the person making the request.
+- Request bodies are size-limited, and provider error details are hidden from visitors.
+- An investigation sends public issue text to your chosen AI provider.
+- The hosted frontend includes Vercel Web Analytics.
+- Self-hosted copies should run as **one server process**, because sessions and locks are held in memory. Use HTTPS if you expose one beyond your own machine.
+
+## Known limitations
+
+- The score is a heuristic and has not been validated as a predictor of abandonment.
+- Only packages whose PyPI page links to a GitHub repository can be checked.
+- Release age uses GitHub releases, so projects that publish only to PyPI show it as unknown.
+- Commit counts include bot commits.
+- Investigations read a small sample of issue threads.
+- The AI evaluation set is a small pilot with provisional labels, not proof of accuracy.
+- Daily checks run only while a self-hosted server is running.
+
+## Future improvements
+
+These are gaps already identified in the research pipeline, not committed release plans:
+
+- Rebuild the inactivity label to match the [maintenance outcome definition](docs/maintenance-outcome-definition.md), which also considers maintainer comments and reviews and leaves incomplete histories unlabelled.
+- Collect the maintainer comment, review, pull request and issue history that definition needs.
+
+The offline experiments (`scripts/train_baseline.py`, `scripts/train_lightgbm.py` and the `scripts/evaluate_*` scripts) do not affect live scores.
+
+## Contributors
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="https://github.com/Shashankdotio"><img src="https://avatars.githubusercontent.com/u/88132226?v=4&s=160" width="80" alt="Shashank"></a><br>
+      <b><a href="https://github.com/Shashankdotio">Shashank</a></b><br>
+      <sub>Interface redesigns and demo mode, AI evidence safeguards, authentication and visitor quotas, GitHub request pacing, and the Vercel deployment.</sub>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="https://github.com/ssaumz"><img src="https://avatars.githubusercontent.com/u/146360461?v=4&s=160" width="80" alt="Saumya Poojari"></a><br>
+      <b><a href="https://github.com/ssaumz">Saumya Poojari</a></b><br>
+      <sub>Initial application and React dashboard, the tool-using AI agent, research datasets, ML and LLM evaluations, and the first tests and CI.</sub>
+    </td>
+  </tr>
+</table>
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+Released under the [MIT License](LICENSE).
