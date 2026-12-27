@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import re
@@ -15,6 +16,7 @@ from typing import Any
 import certifi
 from fastapi import HTTPException
 
+from app import github
 from app.config import CURATED_REPOSITORIES
 
 RESERVED_GITHUB_OWNERS = {
@@ -25,51 +27,104 @@ RESERVED_GITHUB_OWNERS = {
 
 
 def fetch_json(url: str) -> Any:
+    if urllib.parse.urlparse(url).hostname != "api.github.com":
+        return _open(url, {})[0]
+    cached = github.cache()
+    if cached is not None and url in cached:
+        return cached[url]
+    result = _fetch_github(url)
+    if cached is not None:
+        cached[url] = result
+    return result
+
+
+def _open(url: str, extra_headers: dict[str, str]) -> tuple[Any, Any]:
+    """One request. HTTPError is passed through for the caller to classify."""
     headers = {
         "User-Agent": "PackageHealthRadar/0.1",
         "Accept": "application/vnd.github+json",
+        **extra_headers,
     }
-    token = os.getenv("GITHUB_TOKEN")
-    if token and "api.github.com" in url:
-        headers["Authorization"] = f"Bearer {token}"
     request = urllib.request.Request(url, headers=headers)
+    host = urllib.parse.urlparse(url).hostname or "data source"
     try:
         with urllib.request.urlopen(
             request,
             timeout=12,
             context=ssl.create_default_context(cafile=certifi.where()),
         ) as response:
-            return json.load(response)
+            return json.load(response), getattr(response, "headers", None)
     except urllib.error.HTTPError as exc:
-        if exc.code == 404:
-            raise HTTPException(
-                status_code=404, detail="Package or repository was not found."
-            ) from exc
-        if exc.code == 401 and "api.github.com" in url:
-            raise HTTPException(
-                status_code=503,
-                detail="GitHub rejected GITHUB_TOKEN. Check that it is a complete, active GitHub token and that it was entered in this terminal.",
-            ) from exc
-        if exc.code == 403:
-            raise HTTPException(
-                status_code=503,
-                detail="The data source rate limit was reached. Try again later or configure GITHUB_TOKEN.",
-            ) from exc
-        raise HTTPException(
-            status_code=502, detail=f"A data source returned HTTP {exc.code}."
-        ) from exc
+        if host == "api.github.com":
+            raise
+        exc.close()
+        raise _status_error(exc) from exc
     except urllib.error.URLError as exc:
-        host = urllib.parse.urlparse(url).hostname or "data source"
         reason = str(exc.reason).strip() or "connection failed"
-        raise HTTPException(
-            status_code=502, detail=f"Could not reach {host}: {reason}"
-        ) from exc
+        raise _Transient(f"Could not reach {host}: {reason}") from exc
     except TimeoutError as exc:
-        host = urllib.parse.urlparse(url).hostname or "data source"
-        raise HTTPException(
-            status_code=502,
-            detail=f"Timed out connecting to {host} after 12 seconds.",
-        ) from exc
+        raise _Transient(f"Timed out connecting to {host} after 12 seconds.") from exc
+    except (OSError, http.client.HTTPException) as exc:
+        raise _Transient(f"The connection to {host} was interrupted.") from exc
+    except ValueError as exc:
+        raise _Transient(f"{host} returned a response that could not be read.") from exc
+
+
+class _Transient(HTTPException):
+    """A failure that may not happen again."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(status_code=502, detail=detail)
+
+
+def _status_error(exc: urllib.error.HTTPError) -> HTTPException:
+    if exc.code == 404:
+        return HTTPException(status_code=404, detail="Package or repository was not found.")
+    return HTTPException(status_code=502, detail=f"A data source returned HTTP {exc.code}.")
+
+
+def _fetch_github(url: str) -> Any:
+    token = os.getenv("GITHUB_TOKEN")
+    authorization = {"Authorization": f"Bearer {token}"} if token else {}
+    coordinator = github.coordinator
+    resource = github.resource_for(url)
+    for attempt in range(github.MAX_RETRIES + 1):
+        last = attempt == github.MAX_RETRIES
+        try:
+            with coordinator.turn(resource):
+                result, headers = _open(url, authorization)
+        except urllib.error.HTTPError as exc:
+            headers = exc.headers if exc.headers is not None else {}
+            try:
+                message = exc.read().decode("utf-8", errors="replace")[:500]
+            except (OSError, AttributeError, ValueError):
+                message = ""
+            exc.close()
+            coordinator.observe(resource, headers)
+            delay = coordinator.rate_limit_delay(exc.code, headers, message)
+            if delay is not None:
+                github.logger.warning("GitHub rate limit (HTTP %s), %s budget, wait %.0fs", exc.code, resource, delay)
+                if last:
+                    raise github.GitHubRateLimited(delay) from exc
+                continue  # the next turn waits, or gives up if the wait is too long
+            if exc.code == 401:
+                raise HTTPException(
+                    status_code=503,
+                    detail="GitHub rejected GITHUB_TOKEN. Check that it is a complete, active GitHub token.",
+                ) from exc
+            if exc.code == 403:
+                raise HTTPException(status_code=502, detail="GitHub refused access to this resource.") from exc
+            if exc.code not in github.TRANSIENT_STATUSES or last:
+                raise _status_error(exc) from exc
+        except _Transient:
+            if last:
+                raise
+        else:
+            coordinator.observe(resource, headers or {})
+            coordinator.succeeded()
+            return result
+        coordinator.backoff(attempt)
+    raise AssertionError("unreachable")
 
 
 def github_repo_from_pypi(info: dict[str, Any], package_name: str | None = None) -> str | None:
@@ -85,6 +140,10 @@ def github_repo_from_pypi(info: dict[str, Any], package_name: str | None = None)
                 continue
             return f"{match.group(1)}/{match.group(2).removesuffix('.git')}"
     return None
+
+
+# Issue list, up to 4 comment pages, and one referenced issue with its comments.
+MAX_DISCUSSION_REQUESTS = 7
 
 
 def fetch_github_discussions(repo: str) -> list[dict[str, str]]:
@@ -157,6 +216,8 @@ def fetch_github_discussions(repo: str) -> list[dict[str, str]]:
                         "title": referenced_issue.get("title", ""),
                         "text": text,
                     })
+        except github.GitHubRateLimited:
+            raise  # stop here rather than go on to spend a model call
         except HTTPException:
             pass
     return discussions

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, Database, FolderKanban, LayoutGrid, Menu, Plus, RefreshCw, X } from 'lucide-react';
+import { ArrowUpRight, Database, FolderKanban, LayoutGrid, LogIn, LogOut, Menu, Plus, RefreshCw, X } from 'lucide-react';
 import {
+  AUTH_EXPIRED_EVENT,
+  ApiError,
   addTrackedPackage,
   deleteProject,
   getDatasetSummary,
@@ -8,12 +10,15 @@ import {
   getProjects,
   getReport,
   getResearchSummary,
+  getSession,
   getStatus,
   getTracked,
+  logout,
   removeTrackedPackage,
 } from './api';
 import { BatchProgress, type BatchState } from './components/BatchProgress';
 import { ImportModal } from './components/ImportModal';
+import { LoginModal } from './components/LoginModal';
 import { OverviewView, type PortfolioRow } from './components/OverviewView';
 import { PackageDrawer } from './components/PackageDrawer';
 import { ProjectsView } from './components/ProjectsView';
@@ -26,6 +31,7 @@ import type {
   PackageReport,
   Project,
   ResearchSummary,
+  Session,
   ToastMessage,
   TrackedPackage,
 } from './types';
@@ -73,6 +79,13 @@ export default function App() {
 
   const [checkingName, setCheckingName] = useState<string | null>(null);
   const [showImport, setShowImport] = useState(false);
+  const [showLogin, setShowLogin] = useState(false);
+  // UI only: the server enforces access on every write.
+  const [isOwner, setIsOwner] = useState(false);
+  const [authConfigured, setAuthConfigured] = useState(true);
+  const isOwnerRef = useRef(false);
+  isOwnerRef.current = isOwner;
+  const [session, setSession] = useState<Session | null>(null);
 
   const [batchState, setBatchState] = useState<BatchState | null>(null);
   const cancelBatchRef = useRef(false);
@@ -124,6 +137,55 @@ export default function App() {
     }
   }, []);
 
+  const refreshSession = useCallback(async () => {
+    try {
+      const next = await getSession();
+      setSession(next);
+      setIsOwner(next.authenticated);
+      setAuthConfigured(next.configured);
+    } catch {
+      setSession(null);
+      setIsOwner(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshSession();
+  }, [refreshSession]);
+
+  // What to offer. The server enforces every limit regardless.
+  const checksLeft = session?.quota?.check.remaining ?? 0;
+  const canCheck = isOwner || Boolean(session?.demo);
+  const checkNote = session?.quota
+    ? `${checksLeft} of ${session.quota.check.limit} live checks left today${isOwner ? '' : '. Results are not saved'}.`
+    : '';
+
+  useEffect(() => {
+    function onExpired() {
+      cancelBatchRef.current = true;
+      setIsOwner(false);
+      setShowImport(false);
+      if (isOwnerRef.current) pushToast('info', 'Your session ended. Sign in again to continue.');
+      void refreshSession(); // picks up a visitor token
+    }
+    window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
+  }, [pushToast, refreshSession]);
+
+  async function handleSignOut() {
+    cancelBatchRef.current = true;
+    try {
+      await logout();
+    } catch (issue) {
+      pushToast('error', issue instanceof Error ? issue.message : 'Could not sign out.');
+      return;
+    }
+    setIsOwner(false);
+    setShowImport(false);
+    await refreshSession();
+    pushToast('info', 'Signed out.');
+  }
+
   useEffect(() => {
     void refreshCore();
     void refreshResearch();
@@ -162,7 +224,13 @@ export default function App() {
         const cached = await getLatestReport(name);
         setDrawerReport(cached);
         setDrawerLoading(false);
-      } catch {
+      } catch (cachedIssue) {
+        if (!isOwner) {
+          const reason = cachedIssue instanceof Error ? cachedIssue.message : 'Could not load package report.';
+          setDrawerError(canCheck ? `${reason} Use the check box on the overview to run a live check.` : reason);
+          setDrawerLoading(false);
+          return;
+        }
         try {
           const live = await getReport(name);
           setDrawerReport(live);
@@ -171,10 +239,11 @@ export default function App() {
           setDrawerError(issue instanceof Error ? issue.message : 'Could not load package report.');
         } finally {
           setDrawerLoading(false);
+          void refreshSession();
         }
       }
     },
-    [refreshCore],
+    [isOwner, canCheck, refreshCore, refreshSession],
   );
 
   const recheckPackage = useCallback(
@@ -200,9 +269,10 @@ export default function App() {
       } finally {
         setCheckingName(null);
         setDrawerLoading(false);
+        void refreshSession();
       }
     },
-    [drawerOpen, drawerReport, refreshCore, pushToast],
+    [drawerOpen, drawerReport, refreshCore, pushToast, refreshSession],
   );
 
   const handleQuickCheck = useCallback(
@@ -230,9 +300,10 @@ export default function App() {
         pushToast('error', msg);
       } finally {
         setDrawerLoading(false);
+        void refreshSession();
       }
     },
-    [refreshCore, pushToast],
+    [refreshCore, pushToast, refreshSession],
   );
 
   const handleToggleTrack = useCallback(
@@ -273,6 +344,7 @@ export default function App() {
       setBatchState({ active: true, done: 0, total: names.length, current: names[0] });
       let ok = 0;
       let failed = 0;
+      let halted = false;
       for (let i = 0; i < names.length; i++) {
         if (cancelBatchRef.current) break;
         const pkg = names[i];
@@ -280,22 +352,29 @@ export default function App() {
         try {
           await getReport(pkg);
           ok += 1;
-        } catch {
+        } catch (issue) {
           failed += 1;
+          // A spent quota or GitHub budget would refuse every later package too.
+          if (issue instanceof ApiError && (issue.status === 429 || issue.code === 'github_rate_limited')) {
+            pushToast('error', issue.message);
+            halted = true;
+            break;
+          }
         }
         setBatchState({ active: true, done: i + 1, total: names.length, current: pkg });
       }
       const wasCancelled = cancelBatchRef.current;
       setBatchState(null);
+      void refreshSession();
       await refreshCore();
       pushToast(
         failed ? 'info' : 'success',
-        wasCancelled
-          ? `Stopped checking ${label}: ${ok} updated.`
+        wasCancelled || halted
+          ? `Stopped checking ${label}: ${ok} updated${halted ? `, ${names.length - ok} not updated` : ''}.`
           : `Finished checking ${label}: ${ok} updated${failed ? `, ${failed} failed` : ''}.`,
       );
     },
-    [refreshCore, pushToast],
+    [refreshCore, pushToast, refreshSession],
   );
 
   const handleImported = useCallback(
@@ -378,18 +457,32 @@ export default function App() {
         </nav>
 
         <div className="nav-secondary">
+          {isOwner && (
+            <button
+              type="button"
+              className="nav-item"
+              onClick={() => {
+                setMenuOpen(false);
+                setShowImport(true);
+              }}
+            >
+              <Plus size={16} /> Import manifest
+            </button>
+          )}
+          <button type="button" className="nav-item" disabled={loading} onClick={() => void syncLocalData()}>
+            <RefreshCw size={16} className={loading ? 'spin' : ''} /> Sync local data
+          </button>
           <button
             type="button"
             className="nav-item"
             onClick={() => {
               setMenuOpen(false);
-              setShowImport(true);
+              if (isOwner) void handleSignOut();
+              else setShowLogin(true);
             }}
           >
-            <Plus size={16} /> Import manifest
-          </button>
-          <button type="button" className="nav-item" disabled={loading} onClick={() => void syncLocalData()}>
-            <RefreshCw size={16} className={loading ? 'spin' : ''} /> Sync local data
+            {isOwner ? <LogOut size={16} /> : <LogIn size={16} />}
+            {isOwner ? 'Sign out' : 'Owner sign in'}
           </button>
         </div>
 
@@ -451,6 +544,9 @@ export default function App() {
 
         {view === 'overview' && (
           <OverviewView
+            canEdit={isOwner}
+            canCheck={canCheck}
+            checkNote={checkNote}
             rows={portfolioRows}
             projects={projects}
             loading={loading}
@@ -470,6 +566,7 @@ export default function App() {
 
         {view === 'projects' && (
           <ProjectsView
+            canEdit={isOwner}
             projects={projects}
             unassigned={unassigned}
             loading={loading}
@@ -504,6 +601,9 @@ export default function App() {
 
       {drawerOpen && (
         <PackageDrawer
+          canEdit={isOwner}
+          canCheck={canCheck}
+          aiAllowance={session?.quota?.ai ?? null}
           report={drawerReport}
           loading={drawerLoading}
           error={drawerError}
@@ -513,9 +613,10 @@ export default function App() {
           onRecheck={recheckPackage}
           onToggleTrack={handleToggleTrack}
           onAnalysisSaved={(name) => {
-            pushToast('success', `Saved AI investigation for ${name}.`);
+            pushToast('success', isOwner ? `Saved AI investigation for ${name}.` : `Investigated ${name}. Not saved.`);
             void refreshCore();
           }}
+          onQuotaUsed={() => void refreshSession()}
         />
       )}
 
@@ -523,6 +624,19 @@ export default function App() {
         <ImportModal
           onClose={() => setShowImport(false)}
           onImported={(result, checkNow) => void handleImported(result, checkNow)}
+        />
+      )}
+
+      {showLogin && (
+        <LoginModal
+          configured={authConfigured}
+          onClose={() => setShowLogin(false)}
+          onSignedIn={() => {
+            setShowLogin(false);
+            setIsOwner(true);
+            void refreshSession();
+            pushToast('success', 'Signed in as owner.');
+          }}
         />
       )}
 

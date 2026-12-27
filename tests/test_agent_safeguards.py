@@ -2,11 +2,11 @@ import json
 
 import pytest
 from fastapi import HTTPException
-from fastapi.testclient import TestClient
 
 from app import db, main
 from app.discussions import validate_findings
 from app.safeguards import INACTIVE_CLASSIFIER, decide_recommendation, neutral_headlines
+from tests.auth_helpers import owner_client
 from tests.test_agent_evidence import github, run, tool
 
 REPO = "acme/widget-sdk-python"
@@ -205,7 +205,7 @@ def test_endpoint_applies_safeguards_and_keeps_the_response_shape(tmp_path, monk
         "tool_trace": [],
         "provider_model": ("groq", "test"),
     })
-    client = TestClient(main.app)
+    client = owner_client(monkeypatch)
 
     body = client.post("/api/package/demo/discussions").json()
     assert set(body) == {

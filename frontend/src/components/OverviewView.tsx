@@ -14,6 +14,9 @@ export type PortfolioRow = TrackedPackage & {
 };
 
 export function OverviewView({
+  canEdit,
+  canCheck,
+  checkNote,
   rows,
   projects,
   loading,
@@ -29,6 +32,9 @@ export function OverviewView({
   onCheckBatch,
   onOpenImport,
 }: {
+  canEdit: boolean;
+  canCheck: boolean;
+  checkNote: string;
   rows: PortfolioRow[];
   projects: Project[];
   loading: boolean;
@@ -114,7 +120,7 @@ export function OverviewView({
     }
     setQuickBusy(true);
     try {
-      await onQuickCheck(name, trackQuick);
+      await onQuickCheck(name, canEdit && trackQuick);
       setQuickName('');
     } finally {
       setQuickBusy(false);
@@ -136,7 +142,7 @@ export function OverviewView({
           <h1>Portfolio overview</h1>
           <p>Maintenance signals across your Python dependencies, each one traceable to its public source.</p>
         </div>
-        <div className="header-actions">
+        {canEdit && <div className="header-actions">
           {uncheckedNames.length > 0 && !batchState?.active && (
             <button className="btn" onClick={() => void onCheckBatch(uncheckedNames, 'unchecked packages')}>
               <Play size={14} /> Check {uncheckedNames.length} unchecked
@@ -157,10 +163,10 @@ export function OverviewView({
           <button className="btn" onClick={onOpenImport}>
             <Plus size={14} /> Import manifest
           </button>
-        </div>
+        </div>}
       </header>
 
-      <form className="quick-check" onSubmit={(e) => void handleQuickSubmit(e)}>
+      {canCheck && <form className="quick-check" onSubmit={(e) => void handleQuickSubmit(e)}>
         <label className="field quick-check-field">
           <Search size={16} aria-hidden="true" />
           <input
@@ -175,15 +181,16 @@ export function OverviewView({
             spellCheck={false}
           />
         </label>
-        <label className="checkbox">
+        {canEdit && <label className="checkbox">
           <input type="checkbox" checked={trackQuick} onChange={(e) => setTrackQuick(e.target.checked)} />
           Add to watchlist
-        </label>
+        </label>}
         <button type="submit" className="btn btn-primary" disabled={quickBusy}>
           {quickBusy && <RefreshCw size={14} className="spin" />}
           {quickBusy ? 'Checking…' : 'Inspect package'}
         </button>
-      </form>
+      </form>}
+      {canCheck && checkNote && <p className="muted small quota-note">{checkNote}</p>}
 
       <section className="health-panel" aria-label="Portfolio health" aria-busy={firstLoad}>
         <div className="health-summary">
@@ -372,25 +379,29 @@ export function OverviewView({
                 </td>
                 <td className="col-actions" onClick={(e) => e.stopPropagation()}>
                   <div>
-                    <button
-                      type="button"
-                      className="btn btn-icon btn-ghost"
-                      title="Re-check live"
-                      aria-label={`Re-check ${row.package_name} live`}
-                      disabled={checkingName === row.package_name}
-                      onClick={() => void onRecheckPackage(row.package_name)}
-                    >
-                      <RefreshCw size={14} className={checkingName === row.package_name ? 'spin' : ''} />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-icon btn-ghost btn-danger"
-                      title="Remove from watchlist"
-                      aria-label={`Remove ${row.package_name} from watchlist`}
-                      onClick={() => void onRemovePackage(row.package_name)}
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    {canEdit && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-icon btn-ghost"
+                          title="Re-check live"
+                          aria-label={`Re-check ${row.package_name} live`}
+                          disabled={checkingName === row.package_name}
+                          onClick={() => void onRecheckPackage(row.package_name)}
+                        >
+                          <RefreshCw size={14} className={checkingName === row.package_name ? 'spin' : ''} />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-icon btn-ghost btn-danger"
+                          title="Remove from watchlist"
+                          aria-label={`Remove ${row.package_name} from watchlist`}
+                          onClick={() => void onRemovePackage(row.package_name)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </>
+                    )}
                     <button
                       type="button"
                       className="btn btn-icon btn-ghost"
@@ -417,7 +428,9 @@ export function OverviewView({
                 ? 'Clear the filters to see all tracked packages.'
                 : failed
                   ? 'Check that the server is running, then use Retry above.'
-                  : 'Inspect a package above, or import a requirements.txt or pyproject.toml.'}
+                  : canEdit
+                  ? 'Inspect a package above, or import a requirements.txt or pyproject.toml.'
+                  : 'The owner has not added any packages yet.'}
             </p>
             {isFiltered && rows.length > 0 ? (
               <button
@@ -433,7 +446,8 @@ export function OverviewView({
               </button>
             ) : (
               !rows.length &&
-              !failed && (
+              !failed &&
+              canEdit && (
                 <button className="btn" onClick={onOpenImport}>
                   <Plus size={14} /> Import manifest
                 </button>

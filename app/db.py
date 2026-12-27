@@ -94,6 +94,18 @@ def initialize_db() -> None:
                 "CREATE INDEX IF NOT EXISTS discussion_agent_runs_package_time "
                 "ON discussion_agent_runs(package_name, checked_at)"
             )
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS quota_usage ("
+                "day TEXT NOT NULL, action TEXT NOT NULL, scope TEXT NOT NULL, subject TEXT NOT NULL, "
+                "used INTEGER NOT NULL CHECK (used >= 0), "
+                "PRIMARY KEY(day, action, scope, subject))"
+            )
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS scheduled_checks ("
+                "package_name TEXT PRIMARY KEY COLLATE NOCASE, "
+                "status TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, "
+                "next_attempt REAL NOT NULL DEFAULT 0, last_error TEXT)"
+            )
             connection.executemany(
                 "INSERT OR IGNORE INTO tracked_packages(package_name, added_at) VALUES (?, ?)",
                 [(name, datetime.now(timezone.utc).isoformat()) for name in config.STARTER_PACKAGES],

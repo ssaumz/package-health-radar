@@ -1,3 +1,13 @@
+export type Allowance = { limit: number; remaining: number };
+
+export type Session = {
+  configured: boolean;
+  authenticated: boolean;
+  demo?: boolean;
+  csrf_token: string | null;
+  quota?: { check: Allowance; ai: Allowance; reset_at: string } | null;
+};
+
 export type TrackedPackage = {
   package_name: string;
   repository: string | null;
@@ -113,6 +123,14 @@ export type AppStatus = {
   llm_model: string;
   github_token_configured: boolean;
   last_daily_run: string | null;
+  daily_run?: {
+    state: 'in_progress' | 'completed' | 'completed_with_failures';
+    started: string;
+    finished_at: string | null;
+    ok: number;
+    pending: number;
+    failed: number;
+  } | null;
   tracked_count: number;
   checked_count: number;
   project_count: number;
