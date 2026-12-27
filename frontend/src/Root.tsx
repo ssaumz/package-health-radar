@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import App from './App';
 import { LandingPage } from './landing/LandingPage';
 import { useRoute, type View } from './route';
@@ -33,6 +34,7 @@ export default function Root() {
           <App view={view} active={inApp} link={open} />
         </div>
       )}
+      <Analytics />
     </>
   );
 }
