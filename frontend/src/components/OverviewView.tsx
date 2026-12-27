@@ -23,6 +23,7 @@ const NAMED = 3;
 
 export function OverviewView({
   sample,
+  ownerless = false,
   canEdit,
   intro,
   rows,
@@ -40,6 +41,7 @@ export function OverviewView({
   onOpenImport,
 }: {
   sample: boolean;
+  ownerless?: boolean;
   canEdit: boolean;
   /** Package search, which leads the page. */
   intro: ReactNode;
@@ -215,112 +217,117 @@ export function OverviewView({
         </div>
       )}
 
-      <section className="panel" aria-labelledby="watchlist-title" data-tour="watchlist" ref={listRef}>
-        <div className="panel-head">
-          <h2 id="watchlist-title">
-            Watchlist{sample && <span className="tag">Sample</span>}
-          </h2>
-          <div className="panel-tools">
-            <label className="field">
-              <Search size={15} aria-hidden="true" />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search this list"
-                aria-label="Search this list"
-              />
-            </label>
-            <select
-              className="select"
-              aria-label="Filter by project"
-              value={activeProjectFilter}
-              onChange={(e) => {
-                onClearProjectFilter();
-                setProjectFilter(e.target.value);
-              }}
-            >
-              <option value="all">All projects</option>
-              {projects.map((p) => (
-                <option key={p.name} value={p.name}>
-                  {p.name}
-                </option>
+      {/* The public site can never have a watchlist, so it shows none. */}
+      {!(ownerless && !rows.length && !loading && !failed) && (
+        <section className="panel" aria-labelledby="watchlist-title" data-tour="watchlist" ref={listRef}>
+          <div className="panel-head">
+            <h2 id="watchlist-title">
+              Watchlist{sample && <span className="tag">Sample</span>}
+            </h2>
+            <div className="panel-tools">
+              <label className="field">
+                <Search size={15} aria-hidden="true" />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search this list"
+                  aria-label="Search this list"
+                />
+              </label>
+              <select
+                className="select"
+                aria-label="Filter by project"
+                value={activeProjectFilter}
+                onChange={(e) => {
+                  onClearProjectFilter();
+                  setProjectFilter(e.target.value);
+                }}
+              >
+                <option value="all">All projects</option>
+                {projects.map((p) => (
+                  <option key={p.name} value={p.name}>
+                    {p.name}
+                  </option>
+                ))}
+                <option value="__unassigned__">Unassigned</option>
+              </select>
+              <select
+                className="select"
+                aria-label="Sort packages"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortKey)}
+              >
+                <option value="score_desc">Highest risk first</option>
+                <option value="delta_desc">Biggest rise first</option>
+                <option value="name_asc">Name, A to Z</option>
+                <option value="checked_desc">Recently checked</option>
+              </select>
+            </div>
+            <div className="filters" role="group" aria-label="Filter packages by risk">
+              {filters.map(([key, label, count]) => (
+                <button key={key} type="button" aria-pressed={riskFilter === key} onClick={() => setRiskFilter(key)}>
+                  {label} {!noData && <span>{count}</span>}
+                </button>
               ))}
-              <option value="__unassigned__">Unassigned</option>
-            </select>
-            <select
-              className="select"
-              aria-label="Sort packages"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortKey)}
-            >
-              <option value="score_desc">Highest risk first</option>
-              <option value="delta_desc">Biggest rise first</option>
-              <option value="name_asc">Name, A to Z</option>
-              <option value="checked_desc">Recently checked</option>
-            </select>
+            </div>
           </div>
-          <div className="filters" role="group" aria-label="Filter packages by risk">
-            {filters.map(([key, label, count]) => (
-              <button key={key} type="button" aria-pressed={riskFilter === key} onClick={() => setRiskFilter(key)}>
-                {label} {!noData && <span>{count}</span>}
-              </button>
-            ))}
-          </div>
-        </div>
 
-        <Watchlist
-          rows={filtered}
-          sample={sample}
-          grouped={sortBy === 'score_desc' && riskFilter === 'all'}
-          loading={firstLoad}
-          canEdit={canEdit}
-          checkingName={checkingName}
-          onOpen={onOpenPackage}
-          onRecheck={(name) => void onRecheckPackage(name)}
-          onRemove={(name) => void onRemovePackage(name)}
-        />
+          <Watchlist
+            rows={filtered}
+            sample={sample}
+            grouped={sortBy === 'score_desc' && riskFilter === 'all'}
+            loading={firstLoad}
+            canEdit={canEdit}
+            checkingName={checkingName}
+            onOpen={onOpenPackage}
+            onRecheck={(name) => void onRecheckPackage(name)}
+            onRemove={(name) => void onRemovePackage(name)}
+          />
 
-        {!filtered.length && !firstLoad && (
-          <div className="empty-state">
-            <strong>
-              {rows.length ? 'No packages match these filters' : failed ? 'Watchlist not loaded' : 'Your watchlist is empty'}
-            </strong>
-            <p>
-              {rows.length
-                ? query
-                  ? 'This searches the tracked packages only. To look up another one, use the search at the top of the page.'
-                  : 'Clear the filters to see every tracked package.'
-                : failed
-                  ? 'Check that the server is running, then use Retry above.'
-                  : canEdit
-                    ? 'Check a package above and add it, or import a project’s requirements.txt or pyproject.toml.'
-                    : 'The owner of this server has not added any packages yet.'}
-            </p>
-            {isFiltered && rows.length > 0 ? (
-              <button className="btn" onClick={clearFilters}>
+          {!filtered.length && !firstLoad && (
+            <div className="empty-state">
+              <strong>
+                {rows.length ? 'No packages match these filters' : failed ? 'Watchlist not loaded' : 'Your watchlist is empty'}
+              </strong>
+              <p>
+                {rows.length
+                  ? query
+                    ? 'This searches the tracked packages only. To look up another one, use the search at the top of the page.'
+                    : 'Clear the filters to see every tracked package.'
+                  : failed
+                    ? 'Check that the server is running, then use Retry above.'
+                    : ownerless
+                      ? 'The public site keeps no watchlist. Search for a package above.'
+                      : canEdit
+                      ? 'Check a package above and add it, or import a project’s requirements.txt or pyproject.toml.'
+                      : 'The owner of this server has not added any packages yet.'}
+              </p>
+              {isFiltered && rows.length > 0 ? (
+                <button className="btn" onClick={clearFilters}>
+                  Clear filters
+                </button>
+              ) : (
+                !rows.length &&
+                !failed &&
+                canEdit && (
+                  <button className="btn" onClick={onOpenImport}>
+                    Import a project
+                  </button>
+                )
+              )}
+            </div>
+          )}
+
+          {!noData && filtered.length > 0 && isFiltered && (
+            <p className="panel-foot">
+              Showing {filtered.length} of {rows.length}.{' '}
+              <button type="button" className="link" onClick={clearFilters}>
                 Clear filters
               </button>
-            ) : (
-              !rows.length &&
-              !failed &&
-              canEdit && (
-                <button className="btn" onClick={onOpenImport}>
-                  Import a project
-                </button>
-              )
-            )}
-          </div>
-        )}
-
-        {!noData && filtered.length > 0 && isFiltered && (
-          <p className="panel-foot">
-            Showing {filtered.length} of {rows.length}.{' '}
-            <button type="button" className="link" onClick={clearFilters}>
-              Clear filters
-            </button>
-          </p>
-        )}
-      </section>
+            </p>
+          )}
+        </section>
+      )}
     </div>
   );
 }

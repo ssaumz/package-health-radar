@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 
-import { ApiError, createRequest, UNREACHABLE } from '../src/api.ts';
+import { ApiError, createRequest, TIMED_OUT, UNREACHABLE } from '../src/api.ts';
 import data from '../src/demo/data.json' with { type: 'json' };
 import { resolveConfig } from '../src/mode.ts';
 
@@ -107,4 +107,22 @@ test('live requests carry a timeout', async () => {
   }) as typeof fetch;
   await live('/api/status');
   assert.ok(signal instanceof AbortSignal);
+});
+
+test('a used-up allowance keeps the server\'s reset time', async () => {
+  network(() => Response.json({ detail: 'Used up.', code: 'app_quota', reset_at: '2027-01-01T00:00:00+00:00' }, { status: 429 }));
+  await assert.rejects(live('/api/package/x/discussions', { method: 'POST' }),
+    (e: ApiError) => e.code === 'app_quota' && e.resetAt === '2027-01-01T00:00:00+00:00');
+});
+
+test('a cut-off investigation is reported as timed out, never as a result', async () => {
+  network(() => new Response('<html>FUNCTION_INVOCATION_TIMEOUT</html>', { status: 504 }));
+  await assert.rejects(live('/api/package/x/discussions', { method: 'POST' }),
+    (e: ApiError) => e.code === 'investigation_timeout' && e.message === TIMED_OUT);
+});
+
+test('a failed live investigation returns no sample data', async () => {
+  network(() => Response.json({ detail: 'Unavailable.', code: 'provider_unavailable' }, { status: 502 }));
+  await assert.rejects(live('/api/package/demo-legacy-sdk/discussions', { method: 'POST' }),
+    (e: ApiError) => e.code === 'provider_unavailable');
 });

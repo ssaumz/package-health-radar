@@ -47,9 +47,10 @@ The score comes from published rules, not from a model, and no AI is involved in
 
 **Hosting**
 
-- The app must stay on free services. A free backend sleeps when idle, takes about a minute to wake, and loses its database on restart.
+- The app must stay on free services. The only hosting platform is Vercel (Hobby): the site and the FastAPI backend are two services of one project.
+- On Vercel nothing is saved: no owner sign-in, watchlist or projects. Shared allowances and the investigation lock live in a free Upstash Redis store; without it, public live requests are refused.
 - Do not claim continuous monitoring. Daily checks run only while a server is awake.
-- The backend runs as a single process with SQLite.
+- A self-hosted copy runs as a single process with SQLite.
 
 **Terms**
 
@@ -62,7 +63,6 @@ The score comes from published rules, not from a model, and no AI is involved in
 **Undecided**
 
 - No accessibility standard has been set as a requirement. The current interface aims for WCAG AA contrast, keyboard use, and risk shown by shape and words as well as color.
-- Whether a live backend will be deployed publicly alongside the demo.
 
 ## Brand Commitments
 

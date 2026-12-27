@@ -1,0 +1,5 @@
+# Research scripts and the MCP server, on top of the web server.
+-r requirements.txt
+scikit-learn>=1.4,<2
+lightgbm>=4.3,<5
+mcp>=1.9,<2

@@ -23,7 +23,8 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Body, HTTPException, Request, Response
 from starlette.requests import cookie_parser
 
-from app import quota, visitors
+from app import config, quota, visitors
+from app.errors import CodedError
 
 COOKIE_NAME = "radar_session"
 CSRF_HEADER = "x-csrf-token"
@@ -52,6 +53,8 @@ def _digest(value: str) -> str:
 
 def owner_password() -> str | None:
     """The configured password, or None if owner access is disabled."""
+    if config.serverless():  # sessions and saved data would not survive between instances
+        return None
     password = os.getenv("OWNER_PASSWORD", "")
     return password if len(password) >= MIN_PASSWORD_LENGTH else None
 
@@ -86,6 +89,11 @@ def origin_allowed(origin: str, host_header: str) -> bool:
     if configured:
         return origin in configured
     if urlsplit(origin).netloc == host_header:
+        return True
+    # A rewrite may change Host on Vercel; these names are set by the platform, not the caller.
+    if config.serverless() and origin.startswith("https://") and urlsplit(origin).netloc in {
+        os.getenv(name) for name in ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL")
+    } - {None, ""}:
         return True
     return _is_loopback(host_header) and origin in DEV_SERVER_ORIGINS
 
@@ -199,7 +207,7 @@ def session_state(request: Request, response: Response) -> dict[str, Any]:
         response.delete_cookie(COOKIE_NAME, path="/", httponly=True, samesite="strict", secure=_secure_cookie(request))
 
     principal = visitors.Principal(is_owner=True) if csrf else None
-    if principal is None and visitors.secret():
+    if principal is None and visitors.secret() and quota.enforceable():
         visitor_id = visitors.read_cookie(request.cookies.get(visitors.COOKIE_NAME))
         if not visitor_id:
             cookie = visitors.new_cookie()
@@ -215,9 +223,12 @@ def session_state(request: Request, response: Response) -> dict[str, Any]:
 
     remaining = None
     if principal:
-        remaining = {
-            action: quota.status(principal, action) for action in (quota.CHECK, quota.AI)
-        } | {"reset_at": quota.reset_time(quota.utcnow()).isoformat()}
+        try:
+            remaining = {
+                action: quota.status(principal, action) for action in (quota.CHECK, quota.AI)
+            } | {"reset_at": quota.reset_time(quota.utcnow()).isoformat()}
+        except CodedError:  # the usage store is down: offer nothing that could not be limited
+            principal = None
     owner = bool(principal and principal.is_owner)
     return {
         "configured": owner_password() is not None,

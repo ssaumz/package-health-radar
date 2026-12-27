@@ -108,7 +108,9 @@ def initialize_db() -> None:
             )
             connection.executemany(
                 "INSERT OR IGNORE INTO tracked_packages(package_name, added_at) VALUES (?, ?)",
-                [(name, datetime.now(timezone.utc).isoformat()) for name in config.STARTER_PACKAGES],
+                # A serverless database is per instance and short lived, so it starts empty.
+                [(name, datetime.now(timezone.utc).isoformat())
+                 for name in (() if config.serverless() else config.STARTER_PACKAGES)],
             )
             connection.commit()
         finally:

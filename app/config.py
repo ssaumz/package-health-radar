@@ -10,7 +10,17 @@ from dotenv import load_dotenv
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 load_dotenv(os.path.join(ROOT, ".env"), override=True)
 
-DB_PATH = os.getenv("PACKAGE_RADAR_DB", os.path.join(ROOT, "package_health.db"))
+
+
+def serverless() -> bool:
+    """On Vercel: no shared memory or lasting disk between requests."""
+    return bool(os.getenv("VERCEL"))
+
+
+# Vercel's filesystem is read-only apart from /tmp, which is private to one instance.
+DB_PATH = os.getenv("PACKAGE_RADAR_DB") or (
+    "/tmp/package_health.db" if serverless() else os.path.join(ROOT, "package_health.db")
+)
 STATIC_DIR = os.path.join(ROOT, "static")
 DASHBOARD_INDEX = os.path.join(STATIC_DIR, "dashboard-dist", "index.html")
 CLASSIC_INDEX = os.path.join(STATIC_DIR, "index.html")
