@@ -140,6 +140,15 @@ Anyone can read the dashboard. Managing the watchlist and projects, imports and 
 
 Quotas are charged before any GitHub or model call and are not refunded on failure. Limits are in [app/limits.py](app/limits.py).
 
+## GitHub limits and daily checks
+
+- All GitHub requests in the server go through one coordinator ([app/github.py](app/github.py)): one request at a time, waiting only when GitHub's rate-limit headers or a failed response say so.
+- Before any quota is charged, each operation reserves its GitHub requests (a check 3 + 3; an investigation at most 20 core and 6 search, with 6 tool runs). Unused reservations are released.
+- A daily run ends as `completed` or `completed_with_failures`; `/api/status` reports this in `daily_run`.
+- A person's request waits at most 10 seconds, then fails with the time to retry. No quota is charged if the budget is already known to be spent.
+- Daily checks leave part of each limit free for visitors. Progress is saved per package; a failure is retried up to 3 times, and the run counts as complete only when every package succeeds.
+- Run one server process. The rate-limit state and the scheduler lock are in memory.
+
 ## Key API Endpoints
 
 | Method | Path | Description |

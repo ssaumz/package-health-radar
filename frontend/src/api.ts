@@ -15,7 +15,7 @@ export const AUTH_EXPIRED_EVENT = 'radar:auth-expired';
 let csrfToken = '';
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(message: string, readonly status: number, readonly code?: string) {
     super(message);
   }
 }
@@ -36,7 +36,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       body && typeof body === 'object' && 'detail' in body && typeof body.detail === 'string'
         ? body.detail
         : `Request failed (${response.status})`;
-    throw new ApiError(detail, response.status);
+    const code = body && typeof body === 'object' && 'code' in body ? String(body.code) : undefined;
+    throw new ApiError(detail, response.status, code);
   }
   return body as T;
 }

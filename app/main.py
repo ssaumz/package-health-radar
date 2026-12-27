@@ -18,8 +18,8 @@ from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from app import limits, quota
-from app.agent import run_discussion_agent
+from app import github, limits, quota
+from app.agent import MAX_TOOL_CALLS, run_discussion_agent
 from app.auth import BodyLimit, OwnerGuard
 from app.auth import router as auth_router
 from app.config import (
@@ -31,14 +31,21 @@ from app.config import (
 from app.dataset import INACTIVITY_PROXY, build_training_rows, get_research_summary
 from app.db import database, enrich_package_row, initialize_db
 from app.discussions import request_llm_findings, validate_findings
-from app.external import fetch_github_discussions, fetch_json, github_repo_from_pypi
+from app.external import MAX_DISCUSSION_REQUESTS, fetch_github_discussions, fetch_json, github_repo_from_pypi
 from app.manifests import normalize_distribution_name, package_names_from_manifest
 from app.rate_limit import limiter
-from app.scheduler import SCHEDULE_STOP, daily_snapshot_loop
+from app.scheduler import scheduler
 from app.scoring import age_days, build_evidence_links, calculate_risk_score
 from app.safeguards import decide_recommendation, neutral_headlines
 from app.summary import build_summary
 
+# GitHub requests reserved for each operation before any quota is charged. A check makes
+# exactly 3 + 3. An investigation makes at most: the discussions, 2 per tool run plus 1
+# for the single repository inspection, and as many searches as tool runs.
+GITHUB_NEEDS = {
+    quota.CHECK: {"core": 3, "search": 3},
+    quota.AI: {"core": MAX_DISCUSSION_REQUESTS + 2 * MAX_TOOL_CALLS + 1, "search": MAX_TOOL_CALLS},
+}
 PACKAGE_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,199}")
 REPOSITORY_RE = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 _public_checks = threading.BoundedSemaphore(limits.MAX_PUBLIC_CHECKS_AT_ONCE)
@@ -54,17 +61,11 @@ def _validate_package_name(package_name: str) -> str:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     initialize_db()
-    SCHEDULE_STOP.clear()
-    threading.Thread(
-        target=daily_snapshot_loop,
-        args=(package_report,),
-        name="package-radar-daily-checks",
-        daemon=True,
-    ).start()
+    scheduler.start(package_report)
     try:
         yield
     finally:
-        SCHEDULE_STOP.set()
+        scheduler.stop()
 
 
 app = FastAPI(title="Package Health Radar", version="0.1.0", lifespan=lifespan)
@@ -80,6 +81,15 @@ def quota_exceeded(_: Request, exc: quota.QuotaExceeded) -> JSONResponse:
         status_code=429,
         headers=exc.headers,
     )
+@app.exception_handler(github.GitHubRateLimited)
+def github_rate_limited(_: Request, exc: github.GitHubRateLimited) -> JSONResponse:
+    return JSONResponse(
+        {"detail": exc.detail, "code": "github_rate_limited", "retry_after": exc.retry_after},
+        status_code=exc.status_code,
+        headers=exc.headers,
+    )
+
+
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
@@ -119,6 +129,9 @@ def app_status() -> dict[str, Any]:
         ).fetchone()
         tracked_count = connection.execute("SELECT count(*) FROM tracked_packages").fetchone()[0]
         project_count = connection.execute("SELECT count(*) FROM dependency_projects").fetchone()[0]
+        run_summary = connection.execute(
+            "SELECT value FROM app_meta WHERE key = 'daily_run_summary'"
+        ).fetchone()
         snapshot_count = connection.execute("SELECT count(*) FROM snapshots").fetchone()[0]
         discussion_count = connection.execute("SELECT count(*) FROM discussion_analyses").fetchone()[0]
         checked_count = connection.execute(
@@ -131,7 +144,8 @@ def app_status() -> dict[str, Any]:
         "llm_configured": llm["configured"],
         "llm_model": llm["model"],
         "github_token_configured": bool(os.getenv("GITHUB_TOKEN")),
-        "last_daily_run": last_run[0] if last_run else None,
+        "last_daily_run": last_run[0] if last_run else None,  # last run in which every check succeeded
+        "daily_run": json.loads(run_summary[0]) if run_summary else None,
         "tracked_count": tracked_count,
         "checked_count": checked_count,
         "project_count": project_count,
@@ -193,15 +207,20 @@ def _resolve_package(package_name: str) -> tuple[dict[str, Any], str]:
     return pypi, repo
 
 
-def _admit(request: Request, action: str, package_name: str) -> tuple[dict[str, Any], str]:
-    """Everything before the first GitHub or model call; the quota is charged last."""
+@contextmanager
+def _admitted(request: Request, action: str, package_name: str):
+    """Everything before the first GitHub or model call; the quota is charged last.
+
+    The GitHub reservation lasts as long as the block, and what is unused is released.
+    """
     principal = request.state.principal
     quota.ensure_available(principal, action)
     if not principal.is_owner:
         quota.throttle_lookup(principal)
     resolved = _resolve_package(package_name)
-    quota.reserve(principal, action)
-    return resolved
+    with github.coordinator.admission(GITHUB_NEEDS[action]):
+        quota.reserve(principal, action)
+        yield resolved
 
 
 @contextmanager
@@ -209,6 +228,8 @@ def _visitor_errors(principal: Any):
     """Provider errors can carry account details, so visitors get a plain message."""
     try:
         yield
+    except github.GitHubRateLimited:
+        raise  # says only when to retry, so it is safe to show
     except HTTPException as exc:
         if principal.is_owner or exc.status_code < 500:
             raise
@@ -223,16 +244,15 @@ def check_package(package_name: str, request: Request) -> dict[str, Any]:
     package_name = _validate_package_name(package_name)
     principal = request.state.principal
     if principal.is_owner:
-        pypi, repo = _admit(request, quota.CHECK, package_name)
-        return _run_check(package_name, pypi, repo, save=True)
+        with _admitted(request, quota.CHECK, package_name) as (pypi, repo):
+            return _run_check(package_name, pypi, repo, save=True)
 
     if not os.getenv("GITHUB_TOKEN"):  # would fail on GitHub's anonymous limit, and be charged
         raise HTTPException(status_code=503, detail="Live checks are not available right now.")
     if not _public_checks.acquire(blocking=False):
         raise HTTPException(status_code=503, detail="The demo is busy. Try again in a few seconds.")
     try:
-        pypi, repo = _admit(request, quota.CHECK, package_name)
-        with _visitor_errors(principal):
+        with _admitted(request, quota.CHECK, package_name) as (pypi, repo), _visitor_errors(principal):
             return _run_check(package_name, pypi, repo, save=False)
     finally:
         _public_checks.release()
@@ -352,9 +372,9 @@ def package_discussion_analysis(package_name: str, request: Request) -> dict[str
         )
     # The lock comes first, so a refused request costs no quota and makes no external call.
     with limiter.investigation():
-        pypi, repo = _admit(request, quota.AI, package_name)
-        with _visitor_errors(principal):
-            return _investigate(package_name, pypi, repo, save=principal.is_owner)
+        with _admitted(request, quota.AI, package_name) as (pypi, repo):
+            with _visitor_errors(principal), github.response_cache():
+                return _investigate(package_name, pypi, repo, save=principal.is_owner)
 
 
 def _investigate(package_name: str, pypi: dict[str, Any], repo: str, *, save: bool) -> dict[str, Any]:

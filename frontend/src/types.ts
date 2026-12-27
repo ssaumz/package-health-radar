@@ -123,6 +123,14 @@ export type AppStatus = {
   llm_model: string;
   github_token_configured: boolean;
   last_daily_run: string | null;
+  daily_run?: {
+    state: 'in_progress' | 'completed' | 'completed_with_failures';
+    started: string;
+    finished_at: string | null;
+    ok: number;
+    pending: number;
+    failed: number;
+  } | null;
   tracked_count: number;
   checked_count: number;
   project_count: number;

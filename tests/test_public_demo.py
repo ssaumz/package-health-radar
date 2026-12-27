@@ -2,6 +2,7 @@ import json
 import subprocess
 import sys
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
@@ -412,3 +413,40 @@ def test_separate_processes_share_the_limit(world):
         for _ in range(4)
     ]
     assert sum(int(p.communicate(timeout=60)[0]) for p in processes) == limits.OWNER_DAILY["check"]
+
+
+# --- GitHub budget -----------------------------------------------------------
+
+
+def exhausted(resource="search"):
+    from app import github
+
+    github.coordinator.observe(resource, {
+        "x-ratelimit-remaining": "0", "x-ratelimit-reset": str(time.time() + 1800), "x-ratelimit-limit": "30",
+    })
+
+
+@pytest.mark.parametrize(("path", "resource"), [(CHECK, "search"), (AI, "core")])
+def test_spent_github_budget_is_refused_without_charging(world, monkeypatch, path, resource):
+    client = visitor(monkeypatch)
+    exhausted(resource)
+    reply = client.post(path)
+    assert reply.status_code == 503 and "rate limit" in reply.json()["detail"]
+    assert int(reply.headers["Retry-After"]) > 1700
+    assert world.beyond_pypi == [] and usage("check", "public") + usage("ai", "public") == 0
+
+
+def test_rate_limit_hit_mid_check_stays_charged_and_is_explained(world, monkeypatch):
+    from app import github
+
+    client = visitor(monkeypatch)
+
+    def fetch(url):
+        if "pypi.org" in url:
+            return world.fetch(url)
+        raise github.GitHubRateLimited(120)
+
+    monkeypatch.setattr(main, "fetch_json", fetch)
+    reply = client.post(CHECK)
+    assert reply.status_code == 503 and "2 minutes" in reply.json()["detail"]
+    assert usage("check", "visitor") == 1

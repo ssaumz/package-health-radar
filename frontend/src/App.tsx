@@ -344,6 +344,7 @@ export default function App() {
       setBatchState({ active: true, done: 0, total: names.length, current: names[0] });
       let ok = 0;
       let failed = 0;
+      let halted = false;
       for (let i = 0; i < names.length; i++) {
         if (cancelBatchRef.current) break;
         const pkg = names[i];
@@ -353,9 +354,11 @@ export default function App() {
           ok += 1;
         } catch (issue) {
           failed += 1;
-          if (issue instanceof ApiError && issue.status === 429) {
+          // A spent quota or GitHub budget would refuse every later package too.
+          if (issue instanceof ApiError && (issue.status === 429 || issue.code === 'github_rate_limited')) {
             pushToast('error', issue.message);
-            break; // every later package would be refused too
+            halted = true;
+            break;
           }
         }
         setBatchState({ active: true, done: i + 1, total: names.length, current: pkg });
@@ -366,8 +369,8 @@ export default function App() {
       await refreshCore();
       pushToast(
         failed ? 'info' : 'success',
-        wasCancelled
-          ? `Stopped checking ${label}: ${ok} updated.`
+        wasCancelled || halted
+          ? `Stopped checking ${label}: ${ok} updated${halted ? `, ${names.length - ok} not updated` : ''}.`
           : `Finished checking ${label}: ${ok} updated${failed ? `, ${failed} failed` : ''}.`,
       );
     },

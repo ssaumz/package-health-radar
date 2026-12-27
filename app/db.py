@@ -100,6 +100,12 @@ def initialize_db() -> None:
                 "used INTEGER NOT NULL CHECK (used >= 0), "
                 "PRIMARY KEY(day, action, scope, subject))"
             )
+            connection.execute(
+                "CREATE TABLE IF NOT EXISTS scheduled_checks ("
+                "package_name TEXT PRIMARY KEY COLLATE NOCASE, "
+                "status TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, "
+                "next_attempt REAL NOT NULL DEFAULT 0, last_error TEXT)"
+            )
             connection.executemany(
                 "INSERT OR IGNORE INTO tracked_packages(package_name, added_at) VALUES (?, ?)",
                 [(name, datetime.now(timezone.utc).isoformat()) for name in config.STARTER_PACKAGES],
