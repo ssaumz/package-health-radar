@@ -1,4 +1,3 @@
-import { Download } from 'lucide-react';
 import type { DatasetSummary, ResearchSummary } from '../types';
 import { formatShortDate } from '../utils';
 
@@ -26,12 +25,19 @@ export function ResearchView({
   const cohort = research?.top_pypi_cohort;
   const pending = loading && !research && !dataset;
 
+  const tag = (ready: boolean | undefined) => (pending || error ? '' : ready ? 'On this server' : 'Not generated yet');
+  // The demo has no such data, so a zero would read as a result.
+  const offline = (value: number | undefined) => (sample ? '—' : count(value));
   const datasets = [
     {
-      name: 'Live watchlist',
+      name: 'Watchlist snapshots',
       source: 'package_health.db',
-      about: dataset?.inactivity_proxy ?? 'Monthly snapshots can be labeled after a 12-month outcome window.',
-      note: dataset?.note ?? 'Research proxy only, not verified abandonment.',
+      tag: sample ? 'Sample figures' : tag(Boolean(dataset?.snapshots)),
+      about:
+        'Every saved check of a tracked package. After 12 months, a snapshot can be labeled by whether the package went quiet.',
+      note: sample
+        ? 'These counts describe the demo’s fictional packages.'
+        : (dataset?.note ?? 'A research proxy only, not verified abandonment.'),
       figures: [
         ['Snapshots', count(dataset?.snapshots)],
         ['Labeled examples', count(dataset?.labeled_examples)],
@@ -41,26 +47,33 @@ export function ResearchView({
     {
       name: 'Historical backfill',
       source: 'datasets/package-health-historical.csv',
-      about: 'Monthly GitHub commit windows and PyPI release dates for tracked packages and curated deprecated controls.',
-      note:
-        history && !history.available
-          ? 'Not generated yet. Run scripts/backfill_historical_dataset.py.'
-          : `${count(research?.lightgbm_predictions_rows)} LightGBM held-out predictions saved.`,
+      tag: sample ? 'Not in the demo' : tag(history?.available),
+      about:
+        'Past monthly commit activity and release dates for tracked packages, plus known deprecated packages for comparison. It lets a model be tested without waiting a year.',
+      note: sample
+        ? 'Built by a script when you run the project yourself.'
+        : history && !history.available
+          ? 'Run scripts/backfill_historical_dataset.py to build it.'
+          : `${count(research?.lightgbm_predictions_rows)} held-out LightGBM predictions saved.`,
       figures: [
-        ['Monthly rows', count(history?.rows)],
-        ['Packages', count(history?.packages)],
-        ['Documented labels', count(history?.documented_events)],
+        ['Monthly rows', offline(history?.rows)],
+        ['Packages', offline(history?.packages)],
+        ['Documented labels', offline(history?.documented_events)],
       ],
     },
     {
       name: 'Top PyPI cohort',
       source: 'datasets/package-history.sqlite3',
-      about: 'Resumable store built from a frozen cohort of top PyPI packages, for broader baseline evaluation.',
-      note: 'Continue collecting with python scripts/collect_package_history.py --limit 250.',
+      tag: sample ? 'Not in the demo' : tag(cohort?.available),
+      about:
+        'A fixed list of the most downloaded PyPI packages, collected month by month. It shows what ordinary maintenance looks like beyond one watchlist.',
+      note: sample
+        ? 'Built by a script when you run the project yourself.'
+        : 'Continue collecting with python scripts/collect_package_history.py --limit 250.',
       figures: [
-        ['Monthly records', count(cohort?.monthly_rows)],
-        ['Collected', count(cohort?.packages)],
-        ['Target cohort', count(cohort?.cohort_size)],
+        ['Monthly records', offline(cohort?.monthly_rows)],
+        ['Collected', offline(cohort?.packages)],
+        ['Target cohort', offline(cohort?.cohort_size)],
       ],
     },
   ];
@@ -70,12 +83,12 @@ export function ResearchView({
       <header className="page-header">
         <div>
           <h1>Research &amp; data</h1>
-          <p>Offline datasets and evaluation results. Nothing on this page feeds the live risk score.</p>
+          <p>Datasets and experiments that ask how well maintenance trouble can be spotted early.</p>
         </div>
         <div className="header-actions">
           {!sample && (
             <a className="btn btn-primary" href="/api/dataset/training.csv" download>
-              <Download size={14} /> Download labeled CSV
+              Download labeled CSV
             </a>
           )}
         </div>
@@ -86,21 +99,41 @@ export function ResearchView({
           <span>
             <strong>Could not load research data.</strong> {error}
           </span>
-          <button className="btn btn-sm" onClick={onRetry}>
+          <button className="btn" onClick={onRetry}>
             Retry
           </button>
         </div>
       )}
 
-      <section className="panel" aria-labelledby="datasets-title" aria-busy={pending}>
-        <div className="panel-toolbar">
-          <h2 id="datasets-title">Datasets</h2>
-        </div>
+      <section className="relation" aria-labelledby="method-title">
+        <h2 id="method-title">Nothing on this page changes a live score</h2>
+        <dl>
+          <div>
+            <dt>Live score</dt>
+            <dd>
+              Fixed, published rules applied to what PyPI and GitHub say at the time of a check: archive status, release
+              age, recent commits, stale pull requests and unanswered issues.
+            </dd>
+          </div>
+          <div>
+            <dt>Research</dt>
+            <dd>
+              Data collected offline to test statistical models (<code>train_baseline.py</code>,{' '}
+              <code>train_lightgbm.py</code>) and to measure the AI investigation. None of it is read during a check.
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section className="datasets" aria-labelledby="datasets-title" aria-busy={pending} data-tour="datasets">
+        <h2 id="datasets-title">Datasets</h2>
         <ul className="dataset-list">
           {datasets.map((item) => (
             <li key={item.name}>
               <div>
-                <h3>{item.name}</h3>
+                <h3>
+                  {item.name} {item.tag && <span className="tag">{item.tag}</span>}
+                </h3>
                 <code>{item.source}</code>
                 <p>{item.about}</p>
                 <p className="muted">{item.note}</p>
@@ -118,92 +151,77 @@ export function ResearchView({
         </ul>
       </section>
 
-      <div className="research-columns">
-        <section className="panel" aria-labelledby="benchmark-title">
-          <div className="panel-toolbar">
-            <h2 id="benchmark-title">AI discussion benchmark</h2>
-          </div>
-          <div className="panel-body">
-            {bench?.available && cls ? (
-              <>
-                <p>
-                  <span className="mono">
-                    {bench.provider}/{bench.model}
-                  </span>{' '}
-                  on <span className="mono">{bench.benchmark}</span>, {cls.examples} real cases.
-                </p>
-                <div className="benchmark">
-                  <dl className="metrics">
-                    {(
-                      [
-                        ['Precision', cls.precision],
-                        ['Recall', cls.recall],
-                        ['F1 score', cls.f1],
-                      ] as [string, number][]
-                    ).map(([label, value]) => (
-                      <div key={label}>
-                        <dt>{label}</dt>
-                        <dd>{Math.round(value * 100)}%</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  {cm && cm.length === 2 && (
-                    <table className="confusion">
-                      <caption className="sr-only">Confusion matrix</caption>
-                      <thead>
-                        <tr>
-                          <td />
-                          <th scope="col">Predicted no concern</th>
-                          <th scope="col">Predicted concern</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          <th scope="row">No concern</th>
-                          <td className="hit">{cm[0][0]}</td>
-                          <td>{cm[0][1]}</td>
-                        </tr>
-                        <tr>
-                          <th scope="row">Concern</th>
-                          <td>{cm[1][0]}</td>
-                          <td className="hit">{cm[1][1]}</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  )}
-                </div>
-                <p className="muted">
-                  Small pilot with provisional annotations. Treat it as a smoke test, not an accuracy guarantee.
-                </p>
-              </>
-            ) : pending ? (
-              <span className="skeleton" style={{ width: 220 }} />
-            ) : (
+      <section className="benchmark-section" aria-labelledby="benchmark-title">
+        <h2 id="benchmark-title">AI discussion benchmark</h2>
+        <p className="section-intro">
+          How often the AI investigation agrees with people who read the same public discussions. This measures the
+          investigation, not the risk score.
+        </p>
+        <div className="prose">
+          {bench?.available && cls ? (
+            <>
               <p>
-                No benchmark results on this machine yet. Run <code>python scripts/evaluate_discussions.py</code> to
-                generate precision, recall and a confusion matrix.
+                <span className="mono">
+                  {bench.provider}/{bench.model}
+                </span>{' '}
+                on <span className="mono">{bench.benchmark}</span>, {cls.examples} real cases.
               </p>
-            )}
-          </div>
-        </section>
-
-        <section className="panel" aria-labelledby="method-title">
-          <div className="panel-toolbar">
-            <h2 id="method-title">How this relates to the live score</h2>
-          </div>
-          <div className="panel-body">
+              <div className="benchmark">
+                <dl className="metrics">
+                  {(
+                    [
+                      ['Precision', cls.precision],
+                      ['Recall', cls.recall],
+                      ['F1 score', cls.f1],
+                    ] as [string, number][]
+                  ).map(([label, value]) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>{Math.round(value * 100)}%</dd>
+                    </div>
+                  ))}
+                </dl>
+                {cm && cm.length === 2 && (
+                  <table className="confusion">
+                    <caption className="sr-only">Confusion matrix</caption>
+                    <thead>
+                      <tr>
+                        <td />
+                        <th scope="col">Predicted no concern</th>
+                        <th scope="col">Predicted concern</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <th scope="row">No concern</th>
+                        <td className="hit">{cm[0][0]}</td>
+                        <td>{cm[0][1]}</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">Concern</th>
+                        <td>{cm[1][0]}</td>
+                        <td className="hit">{cm[1][1]}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                )}
+              </div>
+              <p className="muted">
+                Small pilot with provisional annotations. Treat it as a smoke test, not an accuracy guarantee.
+              </p>
+            </>
+          ) : pending ? (
+            <span className="skeleton" style={{ width: 220 }} />
+          ) : sample ? (
+            <p>The demo includes no benchmark results, because made-up accuracy figures would be misleading.</p>
+          ) : (
             <p>
-              The live 0–100 score is a rule-based heuristic. It combines archive and inactive flags, GitHub release
-              age, recent commits, stale open pull requests, and unanswered stale issues.
+              No benchmark results on this machine yet. Run <code>python scripts/evaluate_discussions.py</code> to
+              generate precision, recall and a confusion matrix.
             </p>
-            <p>
-              The ML scripts (<code>train_baseline.py</code>, <code>train_lightgbm.py</code>) and the discussion agent (
-              <code>app/agent.py</code>) stay separate from it, so every risk flag links back to public evidence for
-              human review.
-            </p>
-          </div>
-        </section>
-      </div>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

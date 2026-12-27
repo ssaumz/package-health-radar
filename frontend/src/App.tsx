@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, Database, FolderKanban, LayoutGrid, LogIn, LogOut, Menu, Plus, RefreshCw, X } from 'lucide-react';
 import {
   AUTH_EXPIRED_EVENT,
   ApiError,
@@ -16,16 +15,36 @@ import {
   logout,
   removeTrackedPackage,
 } from './api';
+import { Brand } from './components/Brand';
 import { BatchProgress, type BatchState } from './components/BatchProgress';
-import { ImportModal } from './components/ImportModal';
 import { LoginModal } from './components/LoginModal';
-import { OverviewView, type PortfolioRow } from './components/OverviewView';
+import { OverviewView } from './components/OverviewView';
 import { PackageDrawer } from './components/PackageDrawer';
+import { PackageSearch } from './components/PackageSearch';
 import { ProjectsView } from './components/ProjectsView';
 import { ResearchView } from './components/ResearchView';
-import { ModeBanner } from './components/ModeBanner';
 import { ToastStack } from './components/Toast';
-import { config, switchMode } from './mode';
+import { UtilityBar } from './components/UtilityBar';
+import { config, REPOSITORY, switchMode } from './mode';
+import { buildPortfolio, mostNotable } from './portfolio';
+import {
+  closeReport,
+  closeSource,
+  goTo,
+  LANDING_HASH,
+  navigate,
+  openReport,
+  openSource,
+  reportHash,
+  showTab,
+  viewHash,
+  type ReportLink,
+  type View,
+} from './route';
+import { GuidedTour } from './tour/GuidedTour';
+import { useReport } from './useReport';
+import { scoreLabel } from './utils';
+import { markTourDone, takeTourRequest, tourSteps } from './tour/tour';
 import type {
   AppStatus,
   DatasetSummary,
@@ -38,28 +57,11 @@ import type {
   TrackedPackage,
 } from './types';
 
-type View = 'overview' | 'projects' | 'research';
-
-function Brand({ onClick }: { onClick: () => void }) {
-  return (
-    <button type="button" className="brand" onClick={onClick}>
-      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-        <rect width="32" height="32" rx="8" fill="var(--elevated)" />
-        <g fill="none" strokeWidth="2.5" strokeLinecap="round">
-          <path d="M7 23A16 16 0 0 1 23 7" stroke="var(--blue)" />
-          <path d="M13 23a10 10 0 0 1 10-10" stroke="var(--blue-bright)" />
-        </g>
-        <circle cx="22" cy="22" r="3.5" fill="var(--blue-icy)" />
-      </svg>
-      Package Health Radar
-    </button>
-  );
-}
-
-export default function App() {
-  const [view, setView] = useState<View>('overview');
-  const [menuOpen, setMenuOpen] = useState(false);
-
+/**
+ * `active` is false while the landing page is shown; the app stays mounted to keep its state.
+ * `link` is a report named in the address.
+ */
+export default function App({ view, active, link }: { view: View; active: boolean; link?: ReportLink }) {
   const [tracked, setTracked] = useState<TrackedPackage[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [unassigned, setUnassigned] = useState<TrackedPackage[]>([]);
@@ -74,13 +76,10 @@ export default function App() {
   const [globalError, setGlobalError] = useState('');
   const [projectFilterLink, setProjectFilterLink] = useState('all');
 
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [drawerReport, setDrawerReport] = useState<PackageReport | null>(null);
-  const [drawerLoading, setDrawerLoading] = useState(false);
-  const [drawerError, setDrawerError] = useState('');
+  const { open, update, recent, remember, forget, prime } = useReport(active ? link?.name : undefined);
 
   const [checkingName, setCheckingName] = useState<string | null>(null);
-  const [showImport, setShowImport] = useState(false);
+  const [importFocus, setImportFocus] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
   // UI only: the server enforces access on every write.
   const [isOwner, setIsOwner] = useState(false);
@@ -166,7 +165,6 @@ export default function App() {
     function onExpired() {
       cancelBatchRef.current = true;
       setIsOwner(false);
-      setShowImport(false);
       if (isOwnerRef.current) pushToast('info', 'Your session ended. Sign in again to continue.');
       void refreshSession(); // picks up a visitor token
     }
@@ -183,7 +181,6 @@ export default function App() {
       return;
     }
     setIsOwner(false);
-    setShowImport(false);
     await refreshSession();
     pushToast('info', 'Signed out.');
   }
@@ -193,119 +190,74 @@ export default function App() {
     void refreshResearch();
   }, [refreshCore, refreshResearch]);
 
-  // Build deduplicated portfolio rows with list of project memberships
-  const portfolioRows = useMemo<PortfolioRow[]>(() => {
-    const projectMap = new Map<string, string[]>();
-    for (const project of projects) {
-      for (const dep of project.dependencies) {
-        const key = dep.package_name.toLowerCase();
-        const existing = projectMap.get(key) ?? [];
-        if (!existing.includes(project.name)) existing.push(project.name);
-        projectMap.set(key, existing);
-      }
-    }
-    return tracked.map((pkg) => ({
-      ...pkg,
-      projects: projectMap.get(pkg.package_name.toLowerCase()) ?? [],
-    }));
-  }, [tracked, projects]);
+  const portfolioRows = useMemo(() => buildPortfolio(tracked, projects), [tracked, projects]);
 
   const trackedSet = useMemo(
     () => new Set(tracked.map((item) => item.package_name.toLowerCase())),
     [tracked],
   );
 
-  const openPackage = useCallback(
-    async (name: string) => {
-      setDrawerOpen(true);
-      setDrawerReport(null);
-      setDrawerError('');
-      setDrawerLoading(true);
-      try {
-        // Prefer instant local snapshot first; fall back to live check if never checked
-        const cached = await getLatestReport(name);
-        setDrawerReport(cached);
-        setDrawerLoading(false);
-      } catch (cachedIssue) {
-        if (!isOwner) {
-          const reason = cachedIssue instanceof Error ? cachedIssue.message : 'Could not load package report.';
-          setDrawerError(canCheck ? `${reason} Use the check box on the overview to run a live check.` : reason);
-          setDrawerLoading(false);
-          return;
-        }
-        try {
-          const live = await getReport(name);
-          setDrawerReport(live);
-          void refreshCore();
-        } catch (issue) {
-          setDrawerError(issue instanceof Error ? issue.message : 'Could not load package report.');
-        } finally {
-          setDrawerLoading(false);
-          void refreshSession();
-        }
-      }
-    },
-    [isOwner, canCheck, refreshCore, refreshSession],
-  );
-
   const recheckPackage = useCallback(
     async (name: string) => {
       setCheckingName(name);
-      if (drawerOpen && drawerReport?.name.toLowerCase() === name.toLowerCase()) {
-        setDrawerLoading(true);
-        setDrawerError('');
-      }
+      update(name, { loading: true, error: '' });
       try {
         const live = await getReport(name);
-        if (drawerOpen && (!drawerReport || drawerReport.name.toLowerCase() === name.toLowerCase())) {
-          setDrawerReport(live);
-        }
+        remember(live);
+        update(name, { report: live, missing: false });
         await refreshCore();
-        pushToast('success', `Checked ${live.name}: ${live.score}/100 (${live.level})`);
+        pushToast('success', `Checked ${live.name}: ${live.score} of 100, ${scoreLabel(live.score).toLowerCase()}.`);
       } catch (issue) {
         const msg = issue instanceof Error ? issue.message : 'Live check failed.';
-        if (drawerOpen && drawerReport?.name.toLowerCase() === name.toLowerCase()) {
-          setDrawerError(msg);
-        }
+        update(name, { error: msg });
         pushToast('error', `${name}: ${msg}`);
       } finally {
         setCheckingName(null);
-        setDrawerLoading(false);
+        update(name, { loading: false });
         void refreshSession();
       }
     },
-    [drawerOpen, drawerReport, refreshCore, pushToast, refreshSession],
+    [update, remember, refreshCore, pushToast, refreshSession],
   );
 
-  const handleQuickCheck = useCallback(
+  const showReport = useCallback(
+    (report: PackageReport) => {
+      prime(report);
+      openReport(report.name);
+    },
+    [prime],
+  );
+
+  /** Rejects when there is nothing to show, so the search can explain why in place. */
+  const handleSearch = useCallback(
     async (name: string, track: boolean) => {
-      setDrawerOpen(true);
-      setDrawerReport(null);
-      setDrawerError('');
-      setDrawerLoading(true);
+      if (!canCheck) {
+        showReport(await getLatestReport(name));
+        return;
+      }
       try {
         const live = await getReport(name);
-        setDrawerReport(live);
+        remember(live);
+        showReport(live);
         if (track) {
-          await addTrackedPackage(live.name);
+          await addTrackedPackage(live.name).catch((issue: unknown) =>
+            pushToast('error', issue instanceof Error ? issue.message : `Could not add ${live.name} to the watchlist.`),
+          );
         }
-        await refreshCore();
-        pushToast(
-          'success',
-          track
-            ? `Checked & tracked ${live.name} (${live.score}/100)`
-            : `Checked ${live.name} (${live.score}/100)`,
-        );
-      } catch (issue) {
-        const msg = issue instanceof Error ? issue.message : 'Package lookup failed.';
-        setDrawerError(msg);
-        pushToast('error', msg);
+        if (isOwner) void refreshCore();
       } finally {
-        setDrawerLoading(false);
         void refreshSession();
       }
     },
-    [refreshCore, pushToast, refreshSession],
+    [canCheck, isOwner, showReport, remember, refreshCore, refreshSession, pushToast],
+  );
+
+  const handleAddOnly = useCallback(
+    async (name: string) => {
+      await addTrackedPackage(name);
+      await refreshCore();
+    },
+    [refreshCore],
   );
 
   const handleToggleTrack = useCallback(
@@ -353,6 +305,7 @@ export default function App() {
         setBatchState({ active: true, done: i, total: names.length, current: pkg });
         try {
           await getReport(pkg);
+          forget(pkg); // the saved check is newer
           ok += 1;
         } catch (issue) {
           failed += 1;
@@ -376,12 +329,11 @@ export default function App() {
           : `Finished checking ${label}: ${ok} updated${failed ? `, ${failed} failed` : ''}.`,
       );
     },
-    [refreshCore, pushToast, refreshSession],
+    [forget, refreshCore, pushToast, refreshSession],
   );
 
   const handleImported = useCallback(
     async (result: ImportManifestResult, checkNow: boolean) => {
-      setShowImport(false);
       await refreshCore();
       const extra = result.ignored_entries ? ` (${result.ignored_entries} skipped)` : '';
       pushToast('success', `${result.message}${extra}`);
@@ -412,133 +364,95 @@ export default function App() {
   }
 
   const demoMode = config.mode === 'demo';
-  const apiState = globalError ? 'offline' : status ? 'connected' : 'connecting';
 
-  function switchView(next: View) {
-    setView(next);
-    setMenuOpen(false);
-    if (next === 'research') void refreshResearch();
-  }
+  useEffect(() => {
+    if (active && view === 'research') void refreshResearch();
+  }, [active, view, refreshResearch]);
 
-  const navItem = (key: View, label: string, icon: React.ReactNode, count?: number) => (
-    <button
-      type="button"
+  // ---- Guided tour. Each step sets up the screen it talks about.
+  const [tourIndex, setTourIndex] = useState<number | null>(null);
+  const notable = useMemo(() => mostNotable(tracked), [tracked]);
+  const steps = useMemo(() => tourSteps(notable !== null), [notable]);
+  const touring = tourIndex !== null;
+  const shellRef = useRef<HTMLDivElement>(null);
+
+  const showStep = useCallback(
+    (index: number) => {
+      const step = steps[index];
+      navigate(step.tab && notable ? reportHash({ name: notable, tab: step.tab }) : viewHash(step.view), { replace: true });
+      setTourIndex(index);
+    },
+    [steps, notable],
+  );
+
+  const startTour = useCallback(() => {
+    showStep(0);
+  }, [showStep]);
+
+  const endTour = useCallback((finished: boolean) => {
+    markTourDone(window.localStorage);
+    setTourIndex(null);
+    if (open) navigate(viewHash(view), { replace: true });
+    if (finished) window.scrollTo({ top: 0 });
+  }, [open, view]);
+
+  useEffect(() => {
+    if (active && status && takeTourRequest(window.sessionStorage)) startTour();
+  }, [active, status, startTour]);
+
+  const openImport = useCallback(() => {
+    setImportFocus(true);
+    goTo('projects');
+  }, []);
+
+  // The tour covers the page, so nothing behind it should take focus or clicks.
+  useEffect(() => {
+    if (shellRef.current) shellRef.current.inert = touring;
+    if (!touring && active) document.getElementById('main')?.focus({ preventScroll: true });
+  }, [touring, active]);
+
+  // Leaving for the landing page closes anything that floats above the app.
+  useEffect(() => {
+    if (active) return;
+    setShowLogin(false);
+    setTourIndex(null);
+  }, [active]);
+
+  const navItem = (key: View, label: string, count?: number) => (
+    <a
       className="nav-item"
+      href={viewHash(key)}
       aria-current={view === key ? 'page' : undefined}
-      onClick={() => switchView(key)}
     >
-      {icon}
       {label}
-      {count !== undefined && <span className="nav-count">{count}</span>}
-    </button>
+      {count !== undefined && <span>{count}</span>}
+    </a>
   );
 
   return (
-    <div className="app-shell">
-      <div className="mobile-topbar">
-        <Brand onClick={() => switchView('overview')} />
-        <button
-          type="button"
-          className="btn btn-icon"
-          onClick={() => setMenuOpen((v) => !v)}
-          aria-label="Toggle navigation"
-          aria-expanded={menuOpen}
-        >
-          {menuOpen ? <X size={16} /> : <Menu size={16} />}
-        </button>
-      </div>
+    <>
+      <div className="app-shell" ref={shellRef}>
+        <aside className="sidebar">
+          <Brand />
+          <nav aria-label="Main">
+            {navItem('overview', 'Overview', status ? tracked.length : undefined)}
+            {navItem('projects', 'Projects', status ? projects.length : undefined)}
+            {navItem('research', 'Research & data')}
+          </nav>
+        </aside>
 
-      {menuOpen && <div className="mobile-backdrop" onClick={() => setMenuOpen(false)} />}
-
-      <aside className={`sidebar ${menuOpen ? 'open' : ''}`}>
-        <Brand onClick={() => switchView('overview')} />
-
-        <nav aria-label="Main">
-          {navItem('overview', 'Overview', <LayoutGrid size={16} />, status ? tracked.length : undefined)}
-          {navItem('projects', 'Projects', <FolderKanban size={16} />, status ? projects.length : undefined)}
-          {navItem('research', 'Research & data', <Database size={16} />)}
-        </nav>
-
-        <div className="nav-secondary">
-          {isOwner && (
-            <button
-              type="button"
-              className="nav-item"
-              onClick={() => {
-                setMenuOpen(false);
-                setShowImport(true);
-              }}
-            >
-              <Plus size={16} /> Import manifest
-            </button>
-          )}
-          {!demoMode && <button type="button" className="nav-item" disabled={loading} onClick={() => void syncLocalData()}>
-            <RefreshCw size={16} className={loading ? 'spin' : ''} /> {config.isStatic ? 'Refresh data' : 'Sync local data'}
-          </button>}
-          {!demoMode && <button
-            type="button"
-            className="nav-item"
-            onClick={() => {
-              setMenuOpen(false);
-              if (isOwner) void handleSignOut();
-              else setShowLogin(true);
-            }}
-          >
-            {isOwner ? <LogOut size={16} /> : <LogIn size={16} />}
-            {isOwner ? 'Sign out' : 'Owner sign in'}
-          </button>}
-        </div>
-
-        <div className="system-status">
-          <h2>System</h2>
-          {demoMode ? (
-            <dl>
-              <div>
-                <dt>Data</dt>
-                <dd className="warn">Sample</dd>
-              </div>
-              <div>
-                <dt>Server</dt>
-                <dd className="plain">Not used</dd>
-              </div>
-            </dl>
-          ) : (
-          <dl>
-            <div>
-              <dt>{config.isStatic ? 'Live server' : 'Local API'}</dt>
-              <dd className={apiState === 'connected' ? 'ok' : apiState === 'offline' ? 'bad' : ''}>
-                {apiState === 'connected' ? 'Connected' : apiState === 'offline' ? 'Offline' : 'Connecting'}
-              </dd>
-            </div>
-            <div>
-              <dt>GitHub token</dt>
-              <dd className={status ? (status.github_token_configured ? 'ok' : 'warn') : ''}>
-                {status ? (status.github_token_configured ? 'Set' : 'Not set') : 'Unknown'}
-              </dd>
-            </div>
-            <div>
-              <dt>AI provider</dt>
-              <dd className={status ? (status.llm_configured ? 'ok' : 'warn') : ''}>
-                {status ? (status.llm_configured ? status.llm_provider : 'Not set') : 'Unknown'}
-              </dd>
-            </div>
-            <div>
-              <dt>Snapshots</dt>
-              <dd className="plain">{status?.snapshot_count ?? '—'}</dd>
-            </div>
-          </dl>
-          )}
-          <div className="system-links">
-            {!config.isStatic && !demoMode ? <a href="/classic">Classic view</a> : <span />}
-            <a href="https://github.com/ssaumz/package-health-radar" target="_blank" rel="noreferrer">
-              Source <ArrowUpRight size={12} aria-hidden="true" />
-            </a>
-          </div>
-        </div>
-      </aside>
-
-      <main className="main-content">
-        <ModeBanner mode={config.mode} liveAvailable={config.liveAvailable} />
+      <main className="main" id="main" tabIndex={-1}>
+        <UtilityBar
+          config={config}
+          status={status}
+          offline={Boolean(globalError)}
+          isOwner={isOwner}
+          loading={loading}
+          onTour={startTour}
+          onRefresh={() => void syncLocalData()}
+          onSignIn={() => setShowLogin(true)}
+          onSignOut={() => void handleSignOut()}
+        />
         {globalError && (
           <div className="alert-banner" role="alert">
             <span>
@@ -546,7 +460,7 @@ export default function App() {
             </span>
             <div className="header-actions">
               <button
-                className="btn btn-sm"
+                className="btn"
                 disabled={loading}
                 onClick={() => {
                   void refreshCore();
@@ -555,7 +469,7 @@ export default function App() {
               >
                 Retry
               </button>
-              <button className="btn btn-sm" onClick={() => switchMode('demo')}>
+              <button className="btn" onClick={() => switchMode('demo')}>
                 View demo
               </button>
             </div>
@@ -579,9 +493,24 @@ export default function App() {
 
         {view === 'overview' && (
           <OverviewView
+            sample={demoMode}
             canEdit={isOwner}
-            canCheck={canCheck}
-            checkNote={checkNote}
+            intro={
+              <PackageSearch
+                sample={demoMode}
+                sampleCount={tracked.length}
+                canCheck={canCheck}
+                canEdit={isOwner}
+                sessionKnown={session !== null}
+                authConfigured={authConfigured}
+                note={checkNote}
+                recent={recent}
+                onSearch={handleSearch}
+                onAddOnly={handleAddOnly}
+                onReopen={showReport}
+                onSignIn={() => setShowLogin(true)}
+              />
+            }
             rows={portfolioRows}
             projects={projects}
             loading={loading}
@@ -590,27 +519,30 @@ export default function App() {
             batchState={batchState}
             initialProjectFilter={projectFilterLink}
             onClearProjectFilter={() => setProjectFilterLink('all')}
-            onQuickCheck={handleQuickCheck}
-            onOpenPackage={(name) => void openPackage(name)}
+            onOpenPackage={(name) => openReport(name)}
             onRecheckPackage={recheckPackage}
             onRemovePackage={handleRemovePackage}
             onCheckBatch={handleCheckBatch}
-            onOpenImport={() => setShowImport(true)}
+            onOpenImport={openImport}
           />
         )}
 
         {view === 'projects' && (
           <ProjectsView
+            sample={demoMode}
             canEdit={isOwner}
             projects={projects}
             unassigned={unassigned}
             loading={loading}
             failed={Boolean(globalError)}
-            onOpenImport={() => setShowImport(true)}
-            onOpenPackage={(name) => void openPackage(name)}
+            importFocus={importFocus}
+            onImportFocused={() => setImportFocus(false)}
+            onImported={(result, checkNow) => void handleImported(result, checkNow)}
+            onSignIn={() => setShowLogin(true)}
+            onOpenPackage={(name) => openReport(name)}
             onFilterInOverview={(projectName) => {
               setProjectFilterLink(projectName);
-              setView('overview');
+              goTo('overview');
             }}
             onCheckProject={handleCheckBatch}
             onDeleteProject={handleDeleteProject}
@@ -630,37 +562,47 @@ export default function App() {
         )}
 
         <footer className="page-footer">
-          Scores are a transparent heuristic, not a probability of abandonment. Review the linked evidence before
-          making a dependency decision.
+          <p>
+            Scores are a transparent heuristic, not a probability of abandonment. Review the linked evidence before
+            making a dependency decision.
+          </p>
+          <nav aria-label="Product links">
+            <a href={LANDING_HASH}>About</a>
+            <a href={REPOSITORY} target="_blank" rel="noreferrer">
+              GitHub
+            </a>
+          </nav>
         </footer>
       </main>
 
-      {drawerOpen && (
+      {open && link && (
         <PackageDrawer
+          key={open.name}
           sample={demoMode}
+          guided={touring}
+          tab={link.tab}
+          onTab={showTab}
+          source={demoMode ? link.source : undefined}
+          onSource={openSource}
+          onCloseSource={closeSource}
           canEdit={isOwner}
           canCheck={canCheck}
           aiAllowance={session?.quota?.ai ?? null}
-          report={drawerReport}
-          loading={drawerLoading}
-          error={drawerError}
-          tracked={drawerReport ? trackedSet.has(drawerReport.name.toLowerCase()) : false}
+          name={open.name}
+          report={open.report}
+          missing={open.missing}
+          loading={open.loading}
+          error={open.error}
+          tracked={trackedSet.has(open.name.toLowerCase())}
           status={status}
-          onClose={() => setDrawerOpen(false)}
+          onClose={closeReport}
           onRecheck={recheckPackage}
           onToggleTrack={handleToggleTrack}
           onAnalysisSaved={(name) => {
-            pushToast('success', isOwner ? `Saved AI investigation for ${name}.` : `Investigated ${name}. Not saved.`);
+            pushToast('success', isOwner ? `Saved the investigation of ${name}.` : `Investigated ${name}. Not saved.`);
             void refreshCore();
           }}
           onQuotaUsed={() => void refreshSession()}
-        />
-      )}
-
-      {showImport && (
-        <ImportModal
-          onClose={() => setShowImport(false)}
-          onImported={(result, checkNow) => void handleImported(result, checkNow)}
         />
       )}
 
@@ -678,6 +620,10 @@ export default function App() {
       )}
 
       <ToastStack toasts={toasts} />
-    </div>
+      </div>
+      {tourIndex !== null && steps[tourIndex] && (
+        <GuidedTour steps={steps} index={tourIndex} onMove={showStep} onEnd={endTour} />
+      )}
+    </>
   );
 }

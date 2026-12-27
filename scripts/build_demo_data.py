@@ -43,7 +43,7 @@ PACKAGES = {
     "demo-yaml-tools": ("YAML parsing tools", [(False, 380, 30, 1, 8, 1, 25), (False, 400, 12, 1, 8, 1, 26)]),
     "demo-auth-helper": ("Authentication helpers", [(False, 90, 15, 0, 6, 1, 18), (False, 150, 4, 1, 6, 1, 20)]),
     "demo-web-framework": ("A popular web framework", [HEALTHY, (False, 20, 100, 18, 60, 8, 150)]),
-    "demo-test-runner": ("A test runner", [HEALTHY, (False, 60, 15, 2, 20, 3, 70)]),
+    "demo-test-runner": ("A test runner", [(False, 380, 14, 2, 18, 3, 66), (False, 20, 19, 2, 20, 3, 70)]),
     "demo-http-client": ("An HTTP client", [HEALTHY, HEALTHY, HEALTHY, (False, 14, 100, 2, 25, 3, 90)]),
     "demo-data-frame": ("A data analysis library", [HEALTHY, (False, 45, 100, 6, 80, 10, 400)]),
 }
@@ -77,14 +77,63 @@ def iso(days_ago: int) -> str:
     return (AS_OF - timedelta(days=days_ago)).isoformat()
 
 
+# Each sample link names an invented page that the demo shows itself; nothing opens on the web.
+SOURCES = {
+    "GitHub repository": "repository", "GitHub releases": "releases", "GitHub commits": "commits",
+    "Pull requests unchanged for 90+ days": "stale-pulls",
+    "Unanswered issues unchanged for 90+ days": "unanswered-issues", "GitHub issues": "issues",
+}
+COMMITS = ["Fix a typo in the changelog", "Update the CI image", "Handle empty responses"]
+PULLS = ["Support Python 3.14", "Fix a race in the retry logic", "Add type hints to the public API"]
+ISSUES = ["Install fails on Windows", "Docs example raises TypeError", "How do I configure a proxy?"]
+
+
 def evidence(name: str) -> list[dict[str, str]]:
-    labels = ["GitHub repository", "GitHub releases", "GitHub commits", "Pull requests unchanged for 90+ days",
-              "Unanswered issues unchanged for 90+ days", "GitHub issues"]
-    return [{"label": label, "url": f"{repository(name)}#{label.split()[-1].lower()}"} for label in labels]
+    return [{"label": label, "url": f"{repository(name)}#{key}"} for label, key in SOURCES.items()]
+
+
+def plural(count: int, noun: str) -> str:
+    return f"{count} {noun}{'' if count == 1 else 's'}"
+
+
+def sources(name: str, summary: str, inputs: tuple) -> dict[str, dict]:
+    """The invented pages behind a report's links. Their figures are the scoring inputs."""
+    archived, release, commits, stale, open_prs, unanswered, issues = inputs
+
+    def backlog(titles: list[str], count: int) -> list[dict]:
+        return [{"title": title, "date": iso(95 + 60 * i), "note": "Last updated"}
+                for i, title in enumerate(titles[:count])]
+
+    gap = 330 // max(commits, 3)
+    return {
+        "repository": {
+            "title": name, "summary": f"{summary}. " + (
+                "The owner has archived this repository. It is read-only." if archived else "Not archived."),
+            "items": []},
+        "releases": {
+            "title": "Releases", "summary": f"The latest release was {plural(release, 'day')} before this check.",
+            "items": [{"title": version, "date": iso(release + 130 * i), "note": "Released"}
+                      for i, version in enumerate(["1.0.0", "0.9.0", "0.8.0"])]},
+        "commits": {
+            "title": "Commits", "summary": (
+                "No commits in the last year." if not commits else
+                "At least 100 commits in the last year." if commits >= 100 else
+                f"{plural(commits, 'commit')} in the last year."),
+            "items": [{"title": title, "date": iso(12 + gap * i), "note": "Committed"}
+                      for i, title in enumerate(COMMITS[:commits])]},
+        "stale-pulls": {
+            "title": "Pull requests unchanged for 90+ days",
+            "summary": f"{stale} of {plural(open_prs, 'open pull request')}.", "items": backlog(PULLS, stale)},
+        "unanswered-issues": {
+            "title": "Unanswered issues unchanged for 90+ days",
+            "summary": f"{unanswered} of {plural(issues, 'open issue')}, with no comments.",
+            "items": backlog(ISSUES, unanswered)},
+        "issues": {"title": "Open issues", "summary": f"{plural(issues, 'open issue')}.", "items": []},
+    }
 
 
 def build() -> dict:
-    reports, history, rows = {}, {}, {}
+    reports, history, rows, pages = {}, {}, {}, {}
     for name, (summary, checks) in PACKAGES.items():
         points = []
         for index, inputs in enumerate(checks):
@@ -96,6 +145,7 @@ def build() -> dict:
             points.append({"score": score, "level": level, "checked_at": iso((len(checks) - 1 - index) * 30)})
         latest, previous = points[-1], points[-2]
         history[name] = points
+        pages[name] = sources(name, summary, checks[-1])
         rows[name] = {
             "package_name": name, "repository": f"sample/{name}", "score": latest["score"],
             "previous_score": previous["score"], "score_delta": latest["score"] - previous["score"],
@@ -125,6 +175,10 @@ def build() -> dict:
         }
         raw = [{"summary": "", "quote": quote, "source_id": discussion["id"], "confidence": "high"}] if quote else []
         findings, audit = validate_findings([discussion], raw)
+        pages[name][f"issue-{number}"] = {
+            "title": title, "summary": f"Issue #{number}", "items": [],
+            "thread": {"role": role, "text": text, "quote": quote},
+        }
         assessment = build_summary("", findings, audit, [discussion])
         findings = neutral_headlines(findings, [discussion], repo)
         archived = PACKAGES[name][1][-1][0]
@@ -151,6 +205,7 @@ def build() -> dict:
         "reports": reports,
         "history": history,
         "investigations": investigations,
+        "sources": pages,
         "status": {
             "status": "demo", "llm_provider": "none", "llm_configured": False, "llm_model": "",
             "github_token_configured": False, "last_daily_run": None, "tracked_count": len(rows),

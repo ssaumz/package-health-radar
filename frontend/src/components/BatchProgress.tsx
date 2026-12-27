@@ -8,15 +8,15 @@ export function BatchProgress({ batch, onCancel }: { batch: BatchState; onCancel
     <div className="batch" role="status" aria-live="polite">
       <RefreshCw size={14} className="spin" aria-hidden="true" />
       <span className="batch-text">
-        Checking <span className="mono">{batch.current}</span>
+        Checking <strong>{batch.current}</strong>
       </span>
       <div className="batch-track">
         <div style={{ transform: `scaleX(${percent / 100})` }} />
       </div>
-      <span className="mono batch-count">
+      <span className="batch-count">
         {batch.done}/{batch.total}
       </span>
-      <button type="button" className="btn btn-sm" onClick={onCancel}>
+      <button type="button" className="btn" onClick={onCancel}>
         Stop
       </button>
     </div>

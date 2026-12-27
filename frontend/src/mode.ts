@@ -1,3 +1,5 @@
+export const REPOSITORY = 'https://github.com/ssaumz/package-health-radar';
+
 export type Mode = 'demo' | 'live';
 
 export type AppConfig = {
@@ -30,5 +32,5 @@ export const config = resolveConfig(
 
 /** Switching reloads the page, so sample and live state can never mix. */
 export function switchMode(mode: Mode): void {
-  window.location.assign(`${window.location.pathname}?mode=${mode}`);
+  window.location.assign(`${window.location.pathname}?mode=${mode}#/app`);
 }

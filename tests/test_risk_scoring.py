@@ -104,3 +104,16 @@ def test_risk_level_labels_match_score_bands(expected_points, expected_level):
 
     assert score == expected_points
     assert level == expected_level
+
+
+@pytest.mark.parametrize("archived", [False, True])
+@pytest.mark.parametrize("release_age", [None, 100, 366, 731])
+@pytest.mark.parametrize("commits", [0, 4, 19, 20])
+@pytest.mark.parametrize("backlog", [0, 10])
+def test_the_score_is_the_capped_sum_of_the_points_shown(archived, release_age, commits, backlog):
+    score, _, signals = calculate(
+        github_archived=archived, release_age=release_age, recent_commits=commits,
+        stale_pull_requests=backlog, open_pull_requests=20, unanswered_stale_issues=backlog, open_issues=20,
+    )
+    assert score == min(100, sum(signal["points"] for signal in signals))
+    assert all((signal["points"] > 0) == (signal["effect"] == "raises") for signal in signals)
