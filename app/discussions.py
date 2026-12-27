@@ -195,9 +195,3 @@ def validate_findings(
         if not any(existing["url"] == source["url"] for existing in item["sources"]):
             item["sources"].append({"url": source["url"], "title": source["title"]})
     return list(verified_by_quote.values()), audit
-
-
-def analyze_with_llm(discussions: list[dict[str, str]]) -> list[dict[str, Any]]:
-    raw_findings = request_llm_findings(discussions)
-    verified_findings, _ = validate_findings(discussions, raw_findings)
-    return verified_findings

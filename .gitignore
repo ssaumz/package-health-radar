@@ -1,12 +1,28 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+.vercel/
+
+# Dependencies and caches
 .venv/
 node_modules/
 __pycache__/
 *.py[cod]
-.env
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+
+# Local data and generated output
 *.db
 *.sqlite3
+*.log
 /artifacts/
 /static/dashboard-dist/
 /frontend/dist/
-/app.js
-/style.css
+
+# Design-tool session files
+.impeccable/questions/
+.impeccable/mocks/
+.impeccable/critique/
+.impeccable/review/

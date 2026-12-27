@@ -7,7 +7,7 @@ from app import db, main
 from app.discussions import validate_findings
 from app.safeguards import INACTIVE_CLASSIFIER, decide_recommendation, neutral_headlines
 from tests.auth_helpers import owner_client
-from tests.test_agent_evidence import github, run, tool
+from tests.test_agent_evidence import github, run
 
 REPO = "acme/widget-sdk-python"
 STABLE = "Development Status :: 5 - Production/Stable"

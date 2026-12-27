@@ -3,11 +3,10 @@ import re
 import threading
 
 import pytest
-from fastapi import HTTPException
 
 from app import auth, db, limits, main
 from app.rate_limit import limiter
-from tests.auth_helpers import ORIGIN, PASSWORD, anonymous_client, owner_client, sign_in
+from tests.auth_helpers import ORIGIN, PASSWORD, anonymous_client, owner_client
 
 PUBLIC_WRITES = [  # open to quota-limited visitors; see test_public_demo.py
     ("POST", "/api/package/requests/check"),
