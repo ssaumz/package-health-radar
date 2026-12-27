@@ -190,6 +190,8 @@ def validate_findings(
                 "sources": [],
             },
         )
+        if isinstance(finding.get("explanation"), str):
+            item.setdefault("explanation", finding["explanation"])  # filtered before display
         if not any(existing["url"] == source["url"] for existing in item["sources"]):
             item["sources"].append({"url": source["url"], "title": source["title"]})
     return list(verified_by_quote.values()), audit

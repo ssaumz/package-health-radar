@@ -4,9 +4,11 @@ import { getDiscussionHistory, getHistory, type ApiError } from '../api';
 import { investigate, pendingRun, visitResults } from '../investigations';
 import { config, switchMode } from '../mode';
 import { InvestigationError, LimitReached, SELF_HOST } from './InvestigationNotice';
-import { sourceKey } from '../demo/sources';
+import { sessionHistory } from '../sessionStore';
+import { InvestigationReport, SourceLink } from './InvestigationReport';
+import { ScoreExplainer } from './ScoreExplainer';
 import { reportHash, type ReportTab } from '../route';
-import { pointsText, SCORE_RULES, scoreSum } from '../scoring';
+import { scoreSum } from '../scoring';
 import type {
   Allowance,
   AppStatus,
@@ -15,7 +17,7 @@ import type {
   PackageReport,
   PackageSignal,
 } from '../types';
-import { decisionLabel, formatRelativeTime, formatShortDate } from '../utils';
+import { formatRelativeTime, formatShortDate } from '../utils';
 import { HistoryChart } from './HistoryChart';
 import { useDialog } from '../useDialog';
 import { SampleSource } from './SampleSource';
@@ -34,23 +36,10 @@ const SIGNAL_SOURCE: Record<string, string> = {
 };
 
 const SIGNAL_GROUPS: { title: string; tier: 'high' | 'low' | 'unknown'; match: (effect: string) => boolean }[] = [
-  { title: 'Raising the score', tier: 'high', match: (e) => e === 'raises' },
-  { title: 'Recent activity', tier: 'low', match: (e) => e === 'lowers' },
+  { title: 'Risk signals that added points', tier: 'high', match: (e) => e === 'raises' },
+  { title: 'Recent activity, no points', tier: 'low', match: (e) => e === 'lowers' },
   { title: 'Context, not scored', tier: 'unknown', match: (e) => e !== 'raises' && e !== 'lowers' },
 ];
-
-/** A real link in live reports. In the demo it opens the invented page inside the report. */
-function SourceLink({ url, onSample, children }: { url: string; onSample?: (key: string, from: HTMLElement) => void; children: React.ReactNode }) {
-  return onSample ? (
-    <button type="button" className="source-link" onClick={(event) => onSample(sourceKey(url), event.currentTarget)}>
-      {children}
-    </button>
-  ) : (
-    <a className="source-link" href={url} target="_blank" rel="noreferrer">
-      {children} <ArrowUpRight size={13} aria-hidden="true" />
-    </a>
-  );
-}
 
 /** How the score adds up, in one line. */
 function ScoreSum({ report }: { report: PackageReport }) {
@@ -82,31 +71,41 @@ function SignalGroups({ report, onSample }: { report: PackageReport; onSample?: 
       {SIGNAL_GROUPS.map((group) => {
         const signals = report.signals.filter((signal) => group.match(signal.effect));
         if (!signals.length) return null;
-        return (
+        const items = (
+          <ul>
+            {signals.map((signal) => {
+              const source = sourceFor(signal);
+              return (
+                <li key={signal.label}>
+                  <div className="signal-head">
+                    <strong>{signal.label}</strong>
+                    <span className="signal-value">{String(signal.value)}</span>
+                    {signal.points ? <span className="signal-points">+{signal.points}</span> : null}
+                  </div>
+                  <p>{signal.detail}</p>
+                  {source && (
+                    <SourceLink url={source.url} onSample={onSample}>
+                      {source.label}
+                    </SourceLink>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        );
+        return group.tier === 'unknown' ? (
+          <details className="disclosure signal-group" key={group.title}>
+            <summary>
+              {group.title} ({signals.length})
+            </summary>
+            {items}
+          </details>
+        ) : (
           <section className="signal-group" key={group.title}>
             <h3>
               <TierMark tier={group.tier} /> {group.title}
             </h3>
-            <ul>
-              {signals.map((signal) => {
-                const source = sourceFor(signal);
-                return (
-                  <li key={signal.label}>
-                    <div className="signal-head">
-                      <strong>{signal.label}</strong>
-                      <span className="signal-value">{String(signal.value)}</span>
-                      {signal.points ? <span className="signal-points">+{signal.points}</span> : null}
-                    </div>
-                    <p>{signal.detail}</p>
-                    {source && (
-                      <SourceLink url={source.url} onSample={onSample}>
-                        {source.label}
-                      </SourceLink>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+            {items}
           </section>
         );
       })}
@@ -114,81 +113,31 @@ function SignalGroups({ report, onSample }: { report: PackageReport; onSample?: 
   );
 }
 
-const DECISION_TIER = { review_alternatives: 'high', keep_watching: 'medium', no_clear_concern: 'low' } as const;
-
-function AnalysisCard({ analysis, onSample }: { analysis: DiscussionAnalysis; onSample?: (key: string, from: HTMLElement) => void }) {
-  const tier = DECISION_TIER[analysis.recommendation as keyof typeof DECISION_TIER] ?? 'unknown';
-  const hasTrace = Boolean(analysis.tool_trace?.length || analysis.model || analysis.latency_ms);
+/** A chart once there are two points to join, and every value in a table. */
+function HistoryList({ title, snapshots }: { title: string; snapshots: HistorySnapshot[] }) {
   return (
-    <article className="analysis">
-      <header>
-        <strong>
-          <TierMark tier={tier} /> {decisionLabel(analysis.recommendation)}
-        </strong>
-        <span className="mono">
-          {formatShortDate(analysis.checked_at)}, {analysis.discussions_reviewed} thread
-          {analysis.discussions_reviewed === 1 ? '' : 's'} read
-        </span>
-      </header>
-
-      {analysis.assessment && (
-        <>
-          <h4>AI interpretation, not verified</h4>
-          <p>{analysis.assessment}</p>
-        </>
-      )}
-
-      <h4>Verified quotes from public discussions</h4>
-      {!analysis.findings.length ? (
-        <p className="muted">No quotes expressing an explicit maintenance concern were found in these threads.</p>
-      ) : (
-        <ul className="findings">
-          {analysis.findings.map((finding, idx) => {
-            const sources = finding.sources?.length
-              ? finding.sources
-              : finding.source_url
-                ? [{ url: finding.source_url, title: finding.source_title }]
-                : [];
-            return (
-              <li key={`${finding.quote.slice(0, 24)}-${idx}`}>
-                <strong>{finding.summary}</strong>
-                <blockquote>“{finding.quote}”</blockquote>
-                <div className="finding-meta">
-                  <span>{finding.confidence} confidence</span>
-                  {sources.map((src, sIdx) =>
-                    src.url ? (
-                      <SourceLink key={src.url} url={src.url} onSample={onSample}>
-                        {sources.length > 1 ? `Source ${sIdx + 1}` : src.title || 'View source issue'}
-                      </SourceLink>
-                    ) : null,
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-
-      {hasTrace && (
-        <div className="trace">
-          <span className="muted">Agent steps</span>
-          {analysis.tool_trace?.map((item, idx) => (
-            <span className={`tag mono ${item.ok ? '' : 'error'}`} key={`${item.tool}-${idx}`}>
-              {item.tool.replaceAll('_', ' ')}
-              {typeof item.arguments?.query === 'string' ? `: "${item.arguments.query}"` : ''}
-              {typeof item.arguments?.issue_number === 'number' ? ` #${item.arguments.issue_number}` : ''}
-              {!item.ok ? ' (error)' : ''}
-            </span>
+    <section className="history-list">
+      <h3 className="section-title">{title}</h3>
+      {snapshots.length > 1 && <HistoryChart snapshots={snapshots} />}
+      <table className="history-table">
+        <thead>
+          <tr>
+            <th>Checked</th>
+            <th>Risk score</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[...snapshots].reverse().map((row, index) => (
+            <tr key={`${row.checked_at}-${index}`}>
+              <td title={new Date(row.checked_at).toLocaleString()}>{formatShortDate(row.checked_at)}</td>
+              <td>
+                <Risk score={row.score} />
+              </td>
+            </tr>
           ))}
-          {analysis.model && (
-            <span className="tag mono">
-              {analysis.provider}/{analysis.model}
-            </span>
-          )}
-          {analysis.latency_ms ? <span className="tag mono">{(analysis.latency_ms / 1000).toFixed(1)}s</span> : null}
-        </div>
-      )}
-    </article>
+        </tbody>
+      </table>
+    </section>
   );
 }
 
@@ -353,9 +302,12 @@ export function PackageDrawer({
 
   const [latestAnalysis, ...earlierAnalyses] = analyses;
 
+  const visitor = !sample && !canEdit;
+  const mine = visitor && report ? sessionHistory(report.name) : [];
+
   const tabs: { key: Tab; label: string; count?: number }[] = [
     { key: 'signals', label: 'Signals & evidence' },
-    { key: 'history', label: 'History', count: history.length },
+    { key: 'history', label: 'History', count: history.length + mine.length },
     { key: 'investigation', label: 'AI investigation', count: analyses.length },
   ];
 
@@ -435,7 +387,11 @@ export function PackageDrawer({
               <span title={new Date(report.checked_at).toLocaleString()}>
                 {sample
                   ? `Sample data, dated ${formatShortDate(report.checked_at)}`
-                  : `${report.cached ? 'Saved check from' : canEdit ? 'Checked live' : 'Not saved, checked'} ${formatRelativeTime(report.checked_at)}`}
+                  : report.cached
+                    ? `Saved snapshot from ${formatRelativeTime(report.checked_at)}`
+                    : canEdit
+                      ? `Live check, saved ${formatRelativeTime(report.checked_at)}`
+                      : `Live check ${formatRelativeTime(report.checked_at)}, kept only in this tab`}
               </span>
             </div>
           )}
@@ -514,20 +470,8 @@ export function PackageDrawer({
           {report && tab === 'signals' && (
             <>
               <div data-tour="signals">
+                <ScoreExplainer report={report} />
                 <ScoreSum report={report} />
-                <details className="score-help">
-                  <summary>How scoring works</summary>
-                  <ul>
-                    {SCORE_RULES.map((rule) => (
-                      <li key={rule.sign}>
-                        <strong>{rule.sign}</strong>
-                        <span>+{pointsText(rule.points)}</span>
-                        <p>{rule.note}</p>
-                      </li>
-                    ))}
-                  </ul>
-                  <p>The points are added up and the total stops at 100. {report.score_note}</p>
-                </details>
                 <SignalGroups report={report} onSample={openSample} />
               </div>
               {otherSources.length > 0 && (
@@ -547,38 +491,37 @@ export function PackageDrawer({
 
           {report && tab === 'history' && (
             <>
-              <h3 className="section-title">Risk score over time</h3>
+              {visitor && (
+                <>
+                  <div className="history-note">
+                    <h3>Public checks are temporary</h3>
+                    <p>
+                      Your checks are not saved on the server. They are kept only in this browser tab and disappear when
+                      you close it.
+                    </p>
+                  </div>
+                  {mine.length ? (
+                    <HistoryList title="Your checks in this tab" snapshots={mine} />
+                  ) : (
+                    <p className="muted small">You have not run a live check of this package in this tab.</p>
+                  )}
+                </>
+              )}
               {historyLoading ? (
                 <span className="skeleton block tall" />
               ) : historyError ? (
                 <div className="alert-banner" role="alert">
                   <span>
-                    <strong>Could not load history.</strong> {historyError}
+                    <strong>Could not load saved snapshots.</strong> {historyError}
                   </span>
                 </div>
+              ) : history.length ? (
+                <HistoryList
+                  title={sample ? 'Sample history, invented for the demo' : 'Snapshots saved on this server'}
+                  snapshots={history}
+                />
               ) : (
-                <HistoryChart snapshots={history} />
-              )}
-
-              {!historyLoading && history.length > 0 && (
-                <table className="history-table">
-                  <thead>
-                    <tr>
-                      <th>Checked</th>
-                      <th>Risk score</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[...history].reverse().map((row, idx) => (
-                      <tr key={`${row.checked_at}-${idx}`}>
-                        <td title={new Date(row.checked_at).toLocaleString()}>{formatShortDate(row.checked_at)}</td>
-                        <td>
-                          <Risk score={row.score} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                !visitor && <HistoryChart snapshots={history} />
               )}
             </>
           )}
@@ -660,12 +603,12 @@ export function PackageDrawer({
                 </div>
               ) : latestAnalysis ? (
                 <>
-                  <AnalysisCard analysis={latestAnalysis} onSample={openSample} />
+                  <InvestigationReport analysis={latestAnalysis} onSample={openSample} />
                   {earlierAnalyses.length > 0 && (
                     <details className="previous-runs">
                       <summary>Earlier investigations ({earlierAnalyses.length})</summary>
                       {earlierAnalyses.map((item, i) => (
-                        <AnalysisCard key={item.id ?? `${item.checked_at}-${i}`} analysis={item} onSample={openSample} />
+                        <InvestigationReport key={item.id ?? `${item.checked_at}-${i}`} analysis={item} onSample={openSample} />
                       ))}
                     </details>
                   )}

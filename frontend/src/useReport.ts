@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, getLatestReport, UNREACHABLE } from './api';
+import { config } from './mode';
+import { recentChecks } from './sessionStore';
 import type { PackageReport } from './types';
 
 const RECENT_LIMIT = 5;
@@ -25,8 +27,11 @@ export const isMissing = (issue: unknown) =>
  */
 export function useReport(name: string | undefined) {
   const [state, setState] = useState<OpenReport | null>(null);
-  const [recent, setRecent] = useState<PackageReport[]>([]);
-  const recentRef = useRef<PackageReport[]>([]);
+  // Checks made earlier in this tab survive a reload; the demo has none.
+  const [recent, setRecent] = useState<PackageReport[]>(() =>
+    config.mode === 'live' ? recentChecks().slice(0, RECENT_LIMIT) : [],
+  );
+  const recentRef = useRef<PackageReport[]>(recent);
   const primed = useRef<PackageReport | null>(null);
 
   const keep = useCallback((next: PackageReport[]) => {

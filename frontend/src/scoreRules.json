@@ -1,0 +1,10 @@
+[
+  { "signal": "GitHub repository archived, or PyPI marks the package inactive", "points": 60, "inputs": { "github_archived": true } },
+  { "signal": "Latest GitHub release more than 1 year old", "points": 25, "inputs": { "release_age": 366 } },
+  { "signal": "Latest GitHub release more than 2 years old (instead of 25)", "points": 40, "inputs": { "release_age": 731 } },
+  { "signal": "No commits in the past year", "points": 35, "inputs": { "recent_commits": 0 } },
+  { "signal": "1 to 4 commits in the past year", "points": 20, "inputs": { "recent_commits": 4 } },
+  { "signal": "5 to 19 commits in the past year", "points": 8, "inputs": { "recent_commits": 19 } },
+  { "signal": "At least 3 stale pull requests, making up 25% or more of open ones", "points": 12, "inputs": { "stale_pull_requests": 3, "open_pull_requests": 12 } },
+  { "signal": "At least 3 unanswered stale issues, making up 20% or more of open ones", "points": 8, "inputs": { "unanswered_stale_issues": 3, "open_issues": 15 } }
+]

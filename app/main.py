@@ -35,6 +35,7 @@ from app.errors import CodedError
 from app.external import MAX_DISCUSSION_REQUESTS, fetch_github_discussions, fetch_json, github_repo_from_pypi
 from app.manifests import normalize_distribution_name, package_names_from_manifest
 from app.rate_limit import limiter
+from app.report import build_report
 from app.scheduler import scheduler
 from app.scoring import age_days, build_evidence_links, calculate_risk_score
 from app.safeguards import decide_recommendation, neutral_headlines
@@ -438,6 +439,7 @@ def _investigate(package_name: str, pypi: dict[str, Any], repo: str, *, save: bo
         "repository": f"https://github.com/{repo}",
         "discussions_reviewed": len(agent["discussions"]),
         "findings": findings,
+        "report": build_report(findings, len(agent["discussions"]), recommendation),
         "assessment": assessment,
         "recommendation": recommendation,
         "tool_trace": agent["tool_trace"],
@@ -468,6 +470,7 @@ def package_discussion_history(package_name: str) -> dict[str, Any]:
             "id": row["id"],
             "discussions_reviewed": row["discussions_reviewed"],
             "findings": json.loads(row["findings_json"]),
+            "report": build_report(json.loads(row["findings_json"]), row["discussions_reviewed"], row["recommendation"]),
             "checked_at": row["checked_at"],
             "assessment": row["summary"],
             "recommendation": row["recommendation"],

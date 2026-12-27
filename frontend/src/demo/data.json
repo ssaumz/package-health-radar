@@ -189,7 +189,9 @@
     "discussions_reviewed": 1,
     "findings": [
      {
+      "category": "question",
       "confidence": "high",
+      "explanation": "A user asks about plans for future releases because none has appeared for a while.",
       "quote": "Is this project still maintained?",
       "source_title": "Release plans for next year?",
       "source_url": "https://example.com/sample/demo-cli-kit/issues/12",
@@ -207,6 +209,12 @@
     "model": null,
     "provider": null,
     "recommendation": "keep_watching",
+    "report": {
+     "action": "Look into the maintenance questions before relying on it",
+     "headline": "Open questions about maintenance",
+     "reason": "Open the linked threads and check how the maintainers responded.",
+     "summary": "The investigator read 1 issue thread. 1 verified quote raises or discusses maintenance. That alone does not show the project is unmaintained."
+    },
     "repository": "https://example.com/sample/demo-cli-kit",
     "tool_trace": []
    }
@@ -222,6 +230,12 @@
     "model": null,
     "provider": null,
     "recommendation": "no_clear_concern",
+    "report": {
+     "action": "Continue using and monitoring",
+     "headline": "No maintenance concern found in the threads read",
+     "reason": "The repository is not archived, PyPI lists an established status, and no quote raises a concern.",
+     "summary": "The investigator read 1 issue thread. No verified quote expresses a maintenance concern. That is not proof there is none: only some threads were read."
+    },
     "repository": "https://example.com/sample/demo-http-client",
     "tool_trace": []
    }
@@ -233,7 +247,9 @@
     "discussions_reviewed": 1,
     "findings": [
      {
+      "category": "concern",
       "confidence": "high",
+      "explanation": "A user asks whether the software development kit (SDK) is still supported, and the reply points to a replacement.",
       "quote": "This project is no longer maintained.",
       "source_title": "Is this SDK still supported?",
       "source_url": "https://example.com/sample/demo-legacy-sdk/issues/41",
@@ -251,6 +267,12 @@
     "model": null,
     "provider": null,
     "recommendation": "review_alternatives",
+    "report": {
+     "action": "Consider alternatives",
+     "headline": "A maintenance concern is stated",
+     "reason": "A verified statement from a maintainer expresses a concern.",
+     "summary": "The investigator read 1 issue thread. 1 verified quote states a concern about the project itself. Check who wrote it."
+    },
     "repository": "https://example.com/sample/demo-legacy-sdk",
     "tool_trace": []
    }

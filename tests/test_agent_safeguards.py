@@ -210,9 +210,9 @@ def test_endpoint_applies_safeguards_and_keeps_the_response_shape(tmp_path, monk
     body = client.post("/api/package/demo/discussions").json()
     assert set(body) == {
         "repository", "discussions_reviewed", "findings", "assessment", "recommendation", "tool_trace",
-        "evidence_validation", "provider", "model", "latency_ms", "checked_at", "note",
+        "evidence_validation", "provider", "model", "latency_ms", "checked_at", "note", "report",
     }
-    assert set(body["findings"][0]) == {"summary", "quote", "confidence", "source_url", "source_title", "sources"}
+    assert set(body["findings"][0]) == {"summary", "category", "quote", "confidence", "source_url", "source_title", "sources"}
     assert body["findings"][0]["summary"] == "Question about maintenance"
     assert body["recommendation"] == expected
     saved = client.get("/api/discussion-history/demo").json()["analyses"][0]
