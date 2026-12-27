@@ -1,16 +1,15 @@
 import json
 from datetime import datetime, timezone
 
-from fastapi.testclient import TestClient
-
-from app import config, db, main
+from app import config, db
+from tests.auth_helpers import owner_client
 
 
 def _make_client(tmp_path, monkeypatch):
     db_file = tmp_path / "test_radar.db"
     monkeypatch.setattr(db, "DB_PATH", str(db_file))
     db.initialize_db()
-    return TestClient(main.app)
+    return owner_client(monkeypatch)
 
 
 def test_status_endpoint_reports_counts_without_secrets(tmp_path, monkeypatch):

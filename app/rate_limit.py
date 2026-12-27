@@ -64,7 +64,7 @@ class RateLimiter:
     def __init__(self, clock=time.monotonic, sleep=time.sleep) -> None:
         self.clock = clock
         self.sleep = sleep
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()  # the API route and the agent both take it
         self._token_budgets: dict[str, tuple[int, float]] = {}  # key -> (remaining, reset_at)
         self._waited = 0.0
 

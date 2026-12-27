@@ -14,11 +14,14 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from fastapi import Body, FastAPI, HTTPException, Query
+from fastapi import Body, FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
+from app import limits
 from app.agent import run_discussion_agent
+from app.auth import BodyLimit, OwnerGuard
+from app.auth import router as auth_router
 from app.config import (
     CLASSIC_INDEX,
     DASHBOARD_INDEX,
@@ -30,6 +33,7 @@ from app.db import database, enrich_package_row, initialize_db
 from app.discussions import request_llm_findings, validate_findings
 from app.external import fetch_github_discussions, fetch_json, github_repo_from_pypi
 from app.manifests import normalize_distribution_name, package_names_from_manifest
+from app.rate_limit import limiter
 from app.scheduler import SCHEDULE_STOP, daily_snapshot_loop
 from app.scoring import age_days, build_evidence_links, calculate_risk_score
 from app.safeguards import decide_recommendation, neutral_headlines
@@ -62,6 +66,9 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Package Health Radar", version="0.1.0", lifespan=lifespan)
+app.add_middleware(BodyLimit)
+app.add_middleware(OwnerGuard)  # added last so it runs first
+app.include_router(auth_router)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
@@ -161,8 +168,8 @@ def package_latest_report(package_name: str) -> dict[str, Any]:
     }
 
 
-@app.get("/api/package/{package_name}")
-def package_report(package_name: str, _: str = Query(default="", alias="_")) -> dict[str, Any]:
+@app.post("/api/package/{package_name}/check")
+def package_report(package_name: str) -> dict[str, Any]:
     package_name = _validate_package_name(package_name)
     encoded = urllib.parse.quote(package_name, safe="")
     pypi = fetch_json(f"https://pypi.org/pypi/{encoded}/json")
@@ -268,6 +275,13 @@ def package_history(package_name: str) -> dict[str, Any]:
 @app.post("/api/package/{package_name}/discussions")
 def package_discussion_analysis(package_name: str) -> dict[str, Any]:
     package_name = _validate_package_name(package_name)
+    # The lock comes first, so a refused request costs no GitHub or model quota.
+    with limiter.investigation():
+        limits.reserve_investigation()
+        return _investigate(package_name)
+
+
+def _investigate(package_name: str) -> dict[str, Any]:
     encoded = urllib.parse.quote(package_name, safe="")
     pypi = fetch_json(f"https://pypi.org/pypi/{encoded}/json")
     repo = github_repo_from_pypi(pypi.get("info", {}), package_name)
@@ -378,6 +392,14 @@ def tracked_packages() -> dict[str, Any]:
 def add_tracked_package(package_name: str) -> dict[str, str]:
     package_name = _validate_package_name(package_name)
     with database() as connection:
+        tracked = connection.execute(
+            "SELECT 1 FROM tracked_packages WHERE package_name = ?", (package_name,)
+        ).fetchone()
+        count = connection.execute("SELECT count(*) FROM tracked_packages").fetchone()[0]
+        if not tracked and count >= limits.MAX_WATCHLIST:
+            raise HTTPException(
+                status_code=409, detail=f"The watchlist is limited to {limits.MAX_WATCHLIST} packages."
+            )
         connection.execute(
             "INSERT OR IGNORE INTO tracked_packages(package_name, added_at) VALUES (?, ?)",
             (package_name, datetime.now(timezone.utc).isoformat()),
@@ -422,10 +444,29 @@ def import_manifest(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
             status_code=422, detail="No package dependencies were found in that file."
         )
 
+    if len(package_names) > limits.MAX_MANIFEST_PACKAGES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"One import is limited to {limits.MAX_MANIFEST_PACKAGES} packages; this file has {len(package_names)}.",
+        )
+
     added: list[str] = []
     existing: list[str] = []
     with database() as connection:
         now = datetime.now(timezone.utc).isoformat()
+        known = connection.execute(
+            "SELECT 1 FROM dependency_projects WHERE lower(name) = lower(?)", (project_name,)
+        ).fetchone()
+        project_total = connection.execute("SELECT count(*) FROM dependency_projects").fetchone()[0]
+        if not known and project_total >= limits.MAX_PROJECTS:
+            raise HTTPException(status_code=409, detail=f"Projects are limited to {limits.MAX_PROJECTS}.")
+        current = [normalize_distribution_name(r[0]) for r in connection.execute("SELECT package_name FROM tracked_packages")]
+        new_names = set(package_names) - set(current)
+        if new_names and len(current) + len(new_names) > limits.MAX_WATCHLIST:
+            raise HTTPException(
+                status_code=409,
+                detail=f"This import would exceed the {limits.MAX_WATCHLIST}-package watchlist limit.",
+            )
         connection.execute(
             "INSERT OR IGNORE INTO dependency_projects(name, source_filename, imported_at) "
             "VALUES (?, ?, ?)",

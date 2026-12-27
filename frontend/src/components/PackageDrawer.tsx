@@ -147,6 +147,7 @@ function AnalysisCard({ analysis }: { analysis: DiscussionAnalysis }) {
 }
 
 export function PackageDrawer({
+  canEdit,
   report,
   loading,
   error,
@@ -157,6 +158,7 @@ export function PackageDrawer({
   onToggleTrack,
   onAnalysisSaved,
 }: {
+  canEdit: boolean;
   report: PackageReport | null;
   loading: boolean;
   error: string;
@@ -292,18 +294,22 @@ export function PackageDrawer({
 
           {report && (
             <div className="drawer-actions">
-              <button type="button" className="btn btn-sm" disabled={loading} onClick={() => void onRecheck(report.name)}>
-                <RefreshCw size={13} className={loading ? 'spin' : ''} />
-                {loading ? 'Checking…' : 'Re-check live'}
-              </button>
-              <button
-                type="button"
-                className={`btn btn-sm ${tracked ? 'btn-danger' : ''}`}
-                onClick={() => void onToggleTrack(report.name, tracked)}
-              >
-                {tracked ? <Trash2 size={13} /> : <Plus size={13} />}
-                {tracked ? 'Untrack' : 'Add to watchlist'}
-              </button>
+              {canEdit && (
+                <>
+                  <button type="button" className="btn btn-sm" disabled={loading} onClick={() => void onRecheck(report.name)}>
+                    <RefreshCw size={13} className={loading ? 'spin' : ''} />
+                    {loading ? 'Checking…' : 'Re-check live'}
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${tracked ? 'btn-danger' : ''}`}
+                    onClick={() => void onToggleTrack(report.name, tracked)}
+                  >
+                    {tracked ? <Trash2 size={13} /> : <Plus size={13} />}
+                    {tracked ? 'Untrack' : 'Add to watchlist'}
+                  </button>
+                </>
+              )}
               <span className="mono" title={new Date(report.checked_at).toLocaleString()}>
                 {report.cached ? 'Saved check from' : 'Checked live'} {formatRelativeTime(report.checked_at)}
               </span>
@@ -421,7 +427,8 @@ export function PackageDrawer({
                     A read-only agent checks repository status, searches issues and reads threads in at most four steps.
                     Every quote it returns is matched word for word against the source.
                   </p>
-                  {status && (
+                  {!canEdit && <p>Only the owner can run new investigations. Saved reviews are shown below.</p>}
+                  {canEdit && status && (
                     <p className="mono">
                       {status.llm_configured
                         ? `${status.llm_provider} / ${status.llm_model}`
@@ -429,10 +436,10 @@ export function PackageDrawer({
                     </p>
                   )}
                 </div>
-                <button type="button" className="btn btn-primary" disabled={agentRunning} onClick={() => void handleRunAgent()}>
+                {canEdit && <button type="button" className="btn btn-primary" disabled={agentRunning} onClick={() => void handleRunAgent()}>
                   {agentRunning ? <RefreshCw size={14} className="spin" /> : <Bot size={14} />}
                   {agentRunning ? 'Investigating…' : 'Investigate signals'}
-                </button>
+                </button>}
               </div>
 
               {agentError && (
@@ -467,7 +474,11 @@ export function PackageDrawer({
               ) : (
                 <div className="empty-state framed">
                   <strong>No reviews yet</strong>
-                  <p>Run an investigation to look for maintainer statements about {report.name}.</p>
+                  <p>
+                    {canEdit
+                      ? `Run an investigation to look for maintainer statements about ${report.name}.`
+                      : `No investigation has been saved for ${report.name}.`}
+                  </p>
                 </div>
               )}
             </>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, Database, FolderKanban, LayoutGrid, Menu, Plus, RefreshCw, X } from 'lucide-react';
+import { ArrowUpRight, Database, FolderKanban, LayoutGrid, LogIn, LogOut, Menu, Plus, RefreshCw, X } from 'lucide-react';
 import {
+  AUTH_EXPIRED_EVENT,
   addTrackedPackage,
   deleteProject,
   getDatasetSummary,
@@ -8,12 +9,15 @@ import {
   getProjects,
   getReport,
   getResearchSummary,
+  getSession,
   getStatus,
   getTracked,
+  logout,
   removeTrackedPackage,
 } from './api';
 import { BatchProgress, type BatchState } from './components/BatchProgress';
 import { ImportModal } from './components/ImportModal';
+import { LoginModal } from './components/LoginModal';
 import { OverviewView, type PortfolioRow } from './components/OverviewView';
 import { PackageDrawer } from './components/PackageDrawer';
 import { ProjectsView } from './components/ProjectsView';
@@ -73,6 +77,12 @@ export default function App() {
 
   const [checkingName, setCheckingName] = useState<string | null>(null);
   const [showImport, setShowImport] = useState(false);
+  const [showLogin, setShowLogin] = useState(false);
+  // UI only: the server enforces access on every write.
+  const [isOwner, setIsOwner] = useState(false);
+  const [authConfigured, setAuthConfigured] = useState(true);
+  const isOwnerRef = useRef(false);
+  isOwnerRef.current = isOwner;
 
   const [batchState, setBatchState] = useState<BatchState | null>(null);
   const cancelBatchRef = useRef(false);
@@ -125,6 +135,39 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    getSession()
+      .then((session) => {
+        setIsOwner(session.authenticated);
+        setAuthConfigured(session.configured);
+      })
+      .catch(() => setIsOwner(false));
+  }, []);
+
+  useEffect(() => {
+    function onExpired() {
+      cancelBatchRef.current = true;
+      setIsOwner(false);
+      setShowImport(false);
+      if (isOwnerRef.current) pushToast('info', 'Your session ended. Sign in again to continue.');
+    }
+    window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
+  }, [pushToast]);
+
+  async function handleSignOut() {
+    cancelBatchRef.current = true;
+    try {
+      await logout();
+    } catch (issue) {
+      pushToast('error', issue instanceof Error ? issue.message : 'Could not sign out.');
+      return;
+    }
+    setIsOwner(false);
+    setShowImport(false);
+    pushToast('info', 'Signed out.');
+  }
+
+  useEffect(() => {
     void refreshCore();
     void refreshResearch();
   }, [refreshCore, refreshResearch]);
@@ -162,7 +205,13 @@ export default function App() {
         const cached = await getLatestReport(name);
         setDrawerReport(cached);
         setDrawerLoading(false);
-      } catch {
+      } catch (cachedIssue) {
+        if (!isOwner) {
+          const reason = cachedIssue instanceof Error ? cachedIssue.message : 'Could not load package report.';
+          setDrawerError(`${reason} Only the owner can run a live check.`);
+          setDrawerLoading(false);
+          return;
+        }
         try {
           const live = await getReport(name);
           setDrawerReport(live);
@@ -174,7 +223,7 @@ export default function App() {
         }
       }
     },
-    [refreshCore],
+    [isOwner, refreshCore],
   );
 
   const recheckPackage = useCallback(
@@ -378,18 +427,32 @@ export default function App() {
         </nav>
 
         <div className="nav-secondary">
+          {isOwner && (
+            <button
+              type="button"
+              className="nav-item"
+              onClick={() => {
+                setMenuOpen(false);
+                setShowImport(true);
+              }}
+            >
+              <Plus size={16} /> Import manifest
+            </button>
+          )}
+          <button type="button" className="nav-item" disabled={loading} onClick={() => void syncLocalData()}>
+            <RefreshCw size={16} className={loading ? 'spin' : ''} /> Sync local data
+          </button>
           <button
             type="button"
             className="nav-item"
             onClick={() => {
               setMenuOpen(false);
-              setShowImport(true);
+              if (isOwner) void handleSignOut();
+              else setShowLogin(true);
             }}
           >
-            <Plus size={16} /> Import manifest
-          </button>
-          <button type="button" className="nav-item" disabled={loading} onClick={() => void syncLocalData()}>
-            <RefreshCw size={16} className={loading ? 'spin' : ''} /> Sync local data
+            {isOwner ? <LogOut size={16} /> : <LogIn size={16} />}
+            {isOwner ? 'Sign out' : 'Owner sign in'}
           </button>
         </div>
 
@@ -451,6 +514,7 @@ export default function App() {
 
         {view === 'overview' && (
           <OverviewView
+            canEdit={isOwner}
             rows={portfolioRows}
             projects={projects}
             loading={loading}
@@ -470,6 +534,7 @@ export default function App() {
 
         {view === 'projects' && (
           <ProjectsView
+            canEdit={isOwner}
             projects={projects}
             unassigned={unassigned}
             loading={loading}
@@ -504,6 +569,7 @@ export default function App() {
 
       {drawerOpen && (
         <PackageDrawer
+          canEdit={isOwner}
           report={drawerReport}
           loading={drawerLoading}
           error={drawerError}
@@ -523,6 +589,18 @@ export default function App() {
         <ImportModal
           onClose={() => setShowImport(false)}
           onImported={(result, checkNow) => void handleImported(result, checkNow)}
+        />
+      )}
+
+      {showLogin && (
+        <LoginModal
+          configured={authConfigured}
+          onClose={() => setShowLogin(false)}
+          onSignedIn={() => {
+            setShowLogin(false);
+            setIsOwner(true);
+            pushToast('success', 'Signed in as owner.');
+          }}
         />
       )}
 

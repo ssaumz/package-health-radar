@@ -7,11 +7,17 @@ import type {
   PackageReport,
   ProjectResponse,
   ResearchSummary,
+  Session,
   TrackedPackage,
 } from './types';
 
+export const AUTH_EXPIRED_EVENT = 'radar:auth-expired';
+let csrfToken = '';
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, init);
+  const headers = new Headers(init?.headers);
+  if (csrfToken && init?.method && init.method !== 'GET') headers.set('X-CSRF-Token', csrfToken);
+  const response = await fetch(path, { ...init, headers });
   let body: unknown = null;
   try {
     body = await response.json();
@@ -19,6 +25,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     // Non-JSON response fallback
   }
   if (!response.ok) {
+    if (response.status === 401 && path !== '/api/auth/login') window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
     const detail =
       body && typeof body === 'object' && 'detail' in body && typeof body.detail === 'string'
         ? body.detail
@@ -31,8 +38,26 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const getStatus = () => request<AppStatus>('/api/status');
 export const getTracked = () => request<{ packages: TrackedPackage[]; checks_run_while_server_is_on: boolean }>('/api/tracked');
 export const getProjects = () => request<ProjectResponse>('/api/projects');
+async function withToken(pending: Promise<Session>): Promise<Session> {
+  const session = await pending;
+  csrfToken = session.csrf_token ?? '';
+  return session;
+}
+
+export const getSession = () => withToken(request<Session>('/api/auth/session'));
+export const login = (password: string) =>
+  withToken(
+    request<Session>('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password }),
+    }),
+  );
+export const logout = () => withToken(request<Session>('/api/auth/logout', { method: 'POST' }));
+
+/** Live check: uses GitHub quota and saves a snapshot, so it is owner-only. */
 export const getReport = (name: string) =>
-  request<PackageReport>(`/api/package/${encodeURIComponent(name)}?_=${Date.now()}`);
+  request<PackageReport>(`/api/package/${encodeURIComponent(name)}/check`, { method: 'POST' });
 export const getLatestReport = (name: string) =>
   request<PackageReport>(`/api/package/${encodeURIComponent(name)}/latest`);
 export const getHistory = (name: string) =>

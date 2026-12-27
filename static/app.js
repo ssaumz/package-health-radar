@@ -1,3 +1,11 @@
+// Writes need the owner's session; sign in from the main dashboard first.
+const browserFetch = window.fetch.bind(window);
+window.fetch = async (url, options = {}) => {
+  if ((options.method || 'GET') === 'GET') return browserFetch(url, options);
+  const session = await (await browserFetch('/api/auth/session')).json();
+  return browserFetch(url, { ...options, headers: { ...options.headers, 'X-CSRF-Token': session.csrf_token || '' } });
+};
+
 const form = document.querySelector('#lookup-form');
 const input = document.querySelector('#package');
 const statusLine = document.querySelector('#status');
@@ -310,7 +318,7 @@ form.addEventListener('submit', async (event) => {
   statusLine.textContent = `Checking ${name}…`;
   report.hidden = true;
   try {
-    const response = await fetch(`/api/package/${encodeURIComponent(name)}`);
+    const response = await fetch(`/api/package/${encodeURIComponent(name)}/check`, { method: 'POST' });
     const result = await response.json();
     if (!response.ok) throw new Error(result.detail || 'Lookup failed.');
     render(result);

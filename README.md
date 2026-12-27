@@ -120,13 +120,23 @@ Copy `.env.example` to `.env` (`.env` is Git-ignored — never commit real keys)
 
 LLM calls run **only** when you click **Investigate signals** — never during daily checks.
 
+## Access control
+
+Anyone can read the dashboard. Live checks, imports, watchlist and project changes, and AI investigations require the owner to sign in.
+
+- Set `OWNER_PASSWORD` (12+ characters) in `.env`. Without it the app is read-only.
+- Set `ALLOWED_ORIGINS` only when the frontend is served from another origin.
+- Sessions last 12 hours and are held in memory, so run one server process. A restart signs you out.
+- Limits: 200 watched packages, 200 per import, 25 projects, 20 investigations per UTC day ([app/limits.py](app/limits.py)).
+- Non-GET requests need a session, an allowed `Origin` and the `X-CSRF-Token` header.
+
 ## Key API Endpoints
 
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/api/health` | Basic server health check |
 | `GET` | `/api/status` | Non-secret config status and local DB counts |
-| `GET` | `/api/package/{name}` | Live PyPI + GitHub check, saves a new snapshot |
+| `POST` | `/api/package/{name}/check` | Live PyPI + GitHub check, saves a new snapshot (owner) |
 | `GET` | `/api/package/{name}/latest` | Instant report from the latest saved snapshot (`cached: true`) |
 | `GET` | `/api/history/{name}` | Last 30 saved risk score snapshots |
 | `POST` | `/api/package/{name}/discussions` | Run the tool-using AI maintenance investigator |

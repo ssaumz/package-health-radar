@@ -1,3 +1,9 @@
+export type Session = {
+  configured: boolean;
+  authenticated: boolean;
+  csrf_token: string | null;
+};
+
 export type TrackedPackage = {
   package_name: string;
   repository: string | null;
