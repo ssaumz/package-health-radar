@@ -61,7 +61,8 @@ def _validate_package_name(package_name: str) -> str:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     initialize_db()
-    scheduler.start(package_report)
+    if os.getenv("SCHEDULER_ENABLED", "true").strip().lower() != "false":
+        scheduler.start(package_report)
     try:
         yield
     finally:

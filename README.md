@@ -6,6 +6,21 @@ An end-to-end Python dependency health monitoring app combining live PyPI/GitHub
 
 ![CI](https://github.com/ssaumz/package-health-radar/actions/workflows/ci.yml/badge.svg)
 
+It answers one question for Python developers: *which of my dependencies might need a closer look?* Each score links back to the public evidence behind it.
+
+## Demo mode and live mode
+
+| | **Demo** (default on the hosted site) | **Live** (needs the backend) |
+| --- | --- | --- |
+| Data | **Sample data**: fictional `demo-` packages bundled with the site | Real PyPI and GitHub results |
+| Backend, keys, sign-in | None | Backend required; keys stay on the server |
+| Network calls | None | Only to your backend |
+| What you can do | Explore the dashboard, reports, history charts, projects and sample investigations | Check packages and run AI investigations within daily limits; the owner manages the watchlist |
+
+Every demo screen carries a **DEMO · SAMPLE DATA** banner. Sample scores are calculated by the real scoring rules from invented inputs, and the sample investigations pass through the real quote validation, but **none of it describes a real project**. Links in sample data point to `example.com`. Live mode never falls back to sample data: if the server cannot be reached it says so and offers the demo.
+
+Demo mode is chosen with `?mode=demo`, live with `?mode=live`. To regenerate the samples run `python scripts/build_demo_data.py`.
+
 ## Architecture
 
 ```mermaid
@@ -36,7 +51,7 @@ flowchart LR
   - **AI investigator** — On-demand runs of the bounded tool-using agent (`POST /api/package/{name}/discussions`) showing recommendation badge, tool trace chips, verbatim-verified quotes with source links, and collapsible history of previous reviews.
 - **Project Groups** — Drag-and-drop import for `requirements.txt` and `pyproject.toml` (PEP 621, Poetry, `dependency-groups`) without installing packages. Shared dependencies keep a single watchlist entry; project cards display health distribution bars, average scores, one-click project checks, and safe group deletion.
 - **Research & Data Hub** — Surfaces the live watchlist training dataset (plus CSV download), historical backfill stats, Top PyPI cohort collection progress, and the real discussion benchmark confusion matrix.
-- **Daily Background Checks & Alerts** — Checks tracked packages on startup and every 24 hours while the local server runs, raising alerts when scores hit `>= 60` or jump by `>= 20` points between checks.
+- **Daily Background Checks & Alerts** — While the backend is running, checks tracked packages once every 24 hours, raising alerts when scores hit `>= 60` or jump by `>= 20` points between checks.
 - **MCP Server** — Exposes the same read-only repository inspection, issue search, and issue thread reading tools over stdio via `python -m app.mcp_server`.
 
 ## Quickstart
@@ -49,12 +64,12 @@ Requires Python 3.10+.
 python -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env        # Add GITHUB_TOKEN and LLM provider keys (optional)
+cp .env.example .env        # Every value is optional; see Configuration
 ```
 
 ### 2. Build the React + TypeScript dashboard
 
-Requires Node.js 18+.
+Requires Node.js 22.6+ (the frontend tests use it).
 
 ```bash
 cd frontend
@@ -76,47 +91,86 @@ Open:
 
 For frontend hot-reload during development, keep FastAPI running on port `8000` and run `npm run dev` inside `frontend/` (`http://127.0.0.1:5173`).
 
+## Deploying for free
+
+The demo is a static site and works on its own. The live backend is optional and can be added later.
+
+### 1. Frontend on Vercel (Hobby)
+
+| Setting | Value |
+| --- | --- |
+| Root Directory | `frontend` |
+| Framework Preset | Vite |
+| Install Command | `npm ci` |
+| Build Command | `npm run build` |
+| Output Directory | `dist` |
+| Environment variables | **None** for the demo |
+
+[`frontend/vercel.json`](frontend/vercel.json) already sets the commands and output. Vercel's `VERCEL` variable switches the build to the standalone, demo-first site. Vercel Hobby is for non-commercial use.
+
+### 2. Optional live backend on Render (free)
+
+1. In Render, create a **Blueprint** from this repository. [`render.yaml`](render.yaml) configures a free web service.
+2. Enter `ALLOWED_ORIGINS` (your Vercel URL, no trailing slash) and `GITHUB_TOKEN`. `GROQ_API_KEY` is optional. `VISITOR_SECRET` is generated for you.
+3. Add this to `frontend/vercel.json`, using your Render address:
+
+   ```json
+   "rewrites": [
+     { "source": "/api/:path*", "destination": "https://YOUR-SERVICE.onrender.com/api/:path*" }
+   ]
+   ```
+
+4. In Vercel, set `VITE_API_URL` to `/`, then redeploy. The demo banner gains a **Try live checks** button.
+
+The rewrite keeps the API on the dashboard's own origin, which the sign-in and quota cookies require. For that reason `VITE_API_URL` must be a path; the build rejects a full URL.
+
+### Free-tier limitations
+
+- **The backend sleeps** after about 15 minutes without traffic. The first request then takes about a minute.
+- **Nothing persists.** The SQLite database is reset on every restart, including the watchlist, history and daily quota counters. Visitor limits therefore reset too, and the provider's own limits are the real ceiling.
+- **No continuous monitoring.** Checks run only while the server is awake.
+- **Owner features are off** (`OWNER_PASSWORD` unset), because changes would be lost.
+- **Visitors may share one IP allowance** (6 checks and 3 investigations a day in total), because `TRUSTED_PROXY_HOPS` is `0` behind the proxies. Raise it only after confirming your proxy chain.
+- **Long investigations** can exceed Vercel's 120-second proxy limit.
+- **Cost stays at $0** only while your Groq key is on the free plan.
+
+### Using your own API keys
+
+Visitors cannot enter their own keys: handling them would mean receiving and protecting other people's credentials. To use your own GitHub and Groq limits, **self-host** and put your keys in `.env` or your host's environment variables. Keys are read only by the backend and are never part of the frontend build.
+
+- **GitHub:** create a [fine-grained token](https://github.com/settings/personal-access-tokens) with read-only access to public repositories.
+- **Groq:** create a key at [console.groq.com](https://console.groq.com/keys).
+
 ## Project Structure
 
 ```text
-app/
-├── main.py          # FastAPI entrypoint, lifespan hook, HTTP routes, re-exports
-├── config.py        # Paths, .env loading, starter packages, curated repos, LLM status
-├── db.py            # SQLite schema, connection manager, package enrichment helper
-├── external.py      # Public PyPI & GitHub API fetchers and discussion loader
-├── scoring.py       # Heuristic risk score, evidence link builder, alert rules
-├── manifests.py     # requirements.txt & pyproject.toml parser
-├── discussions.py   # One-shot LLM extraction & exact-quote validation
-├── agent.py         # Bounded 4-step tool-using maintenance investigator agent
-├── dataset.py       # Watchlist training row builder & local research artifact summary
-├── scheduler.py     # 24-hour background snapshot loop
-└── mcp_server.py    # Stdio MCP server exposing read-only investigation tools
-
+app/                 # FastAPI backend: routes, scoring, GitHub client, scheduler, auth, quotas, AI agent
 frontend/            # React 18 + TypeScript + Vite dashboard
-├── src/App.tsx
-├── src/api.ts
-├── src/types.ts
-├── src/styles.css
-└── src/components/  # OverviewView, RiskDistribution, ProjectsView, ResearchView, PackageDrawer, HistoryChart, ImportModal, BatchProgress, ScoreBadge, Toast
-
-scripts/             # Historical backfill, cohort collector, ML baselines & LLM evals
+├── src/demo/        # Bundled sample data and the offline request handler
+└── tests/           # Demo-mode and backend-unavailable tests
+scripts/             # Demo data generator, historical backfill, ML baselines, LLM evals
 datasets/            # Curated cohorts, historical CSV, eval fixtures
 docs/                # Maintenance outcome definitions
-tests/               # Offline pytest suite (scoring, manifests, agent, evals, API endpoints)
+tests/               # Offline pytest suite
 ```
 
 ## Configuration (`.env`)
 
-Copy `.env.example` to `.env` (`.env` is Git-ignored — never commit real keys):
+Copy `.env.example` to `.env` (`.env` is Git-ignored — never commit real keys). On a host, set the same names as environment variables. **Secrets** are marked 🔒:
 
 | Variable | Purpose |
 | --- | --- |
-| `GITHUB_TOKEN` | Raises GitHub API rate limits (recommended for batch checks and historical backfill; read-only public access is enough). |
+| `GITHUB_TOKEN` 🔒 | Raises GitHub API rate limits (recommended for batch checks and historical backfill; read-only public access is enough). |
 | `LLM_PROVIDER` | `groq` (default), `openai`, or `ollama` for the on-demand discussion agent. |
-| `GROQ_API_KEY` / `GROQ_MODEL` | Groq API configuration (default model: `openai/gpt-oss-20b`). |
-| `OPENAI_API_KEY` / `OPENAI_MODEL` | OpenAI API configuration (default model: `gpt-4.1-mini`). |
+| `GROQ_API_KEY` 🔒 / `GROQ_MODEL` | Groq API configuration (default model: `openai/gpt-oss-20b`). |
+| `OPENAI_API_KEY` 🔒 / `OPENAI_MODEL` | OpenAI API configuration (default model: `gpt-4.1-mini`). |
 | `OLLAMA_BASE_URL` / `OLLAMA_MODEL` | Local OpenAI-compatible Ollama configuration (default: `http://127.0.0.1:11434/v1`, `qwen2.5:7b`). |
 | `PACKAGE_RADAR_DB` | Optional override for the SQLite database path (defaults to `package_health.db`). |
+| `OWNER_PASSWORD` 🔒 | Enables owner sign-in (12+ characters). |
+| `VISITOR_SECRET` 🔒 | Enables visitor checks and investigations (32+ characters). |
+| `ALLOWED_ORIGINS` | The dashboard's URL when it is hosted apart from the backend. |
+| `TRUSTED_PROXY_HOPS` | Reverse proxies whose `X-Forwarded-For` entry is trusted (default `0`). |
+| `SCHEDULER_ENABLED` | `false` stops background checks (default `true`). |
 
 LLM calls run **only** when you click **Investigate signals** — never during daily checks.
 
@@ -205,10 +259,11 @@ Install dev dependencies and run the offline test suite (no PyPI, GitHub, or LLM
 pip install -r requirements-dev.txt
 python -m compileall -q app scripts
 python -m pytest -q
+npm test --prefix frontend
 npm run build --prefix frontend
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`) runs Python syntax compilation, `pytest`, and the TypeScript dashboard build on every push and pull request to `main`.
+GitHub Actions (`.github/workflows/ci.yml`) runs Python syntax compilation, `pytest`, the demo-mode tests, and the TypeScript dashboard build on every push and pull request to `main`.
 
 ## Limitations
 

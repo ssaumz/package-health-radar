@@ -1,0 +1,1413 @@
+{
+ "dataset": {
+  "first_snapshot": "2026-08-22T12:00:00+00:00",
+  "inactivity_proxy": "SAMPLE: no release and no commits in the 12 months before the outcome check.",
+  "labeled_examples": 0,
+  "last_snapshot": "2026-12-20T12:00:00+00:00",
+  "note": "Sample figures. Real datasets are built by running the app and the research scripts.",
+  "snapshots": 30
+ },
+ "history": {
+  "demo-auth-helper": [
+   {
+    "checked_at": "2026-11-20T12:00:00+00:00",
+    "level": "Few signals",
+    "score": 8
+   },
+   {
+    "checked_at": "2026-12-20T12:00:00+00:00",
+    "level": "Few signals",
+    "score": 20
+   }
+  ],
+  "demo-cli-kit": [
+   {
+    "checked_at": "2026-10-21T12:00:00+00:00",
+    "level": "Few signals",
+    "score": 0
+   },
+   {
+    "checked_at": "2026-11-20T12:00:00+00:00",
+    "level": "Some signals",
+    "score": 33
+   },
+   {
+    "checked_at": "2026-12-20T12:00:00+00:00",
+    "level": "Some signals",
+    "score": 45
+   }
+  ],
+  "demo-data-frame": [
+   {
+    "checked_at": "2026-11-20T12:00:00+00:00",
+    "level": "Few signals",
+    "score": 0
+   },
+   {
+    "checked_at": "2026-12-20T12:00:00+00:00",
+    "level": "Few signals",
+    "score": 0
+   }
+  ],
+  "demo-flask-plugin": [
+   {
+    "checked_at": "2026-10-21T12:00:00+00:00",
+    "level": "Few signals",
+    "score": 0
+   },
+   {
+    "checked_at": "2026-11-20T12:00:00+00:00",
+    "level": "Some signals",
+    "score": 33
+   },
+   {
+    "checked_at": "2026-12-20T12:00:00+00:00",
+    "level": "High signals",
+    "score": 60
+   }
+  ],
+  "demo-http-client": [
+   {
+    "checked_at": "2026-09-21T12:00:00+00:00",
+    "level": "Few signals",
+    "score": 0
+   },
+   {
+    "checked_at": "2026-10-21T12:00:00+00:00",
+    "level": "Few signals",
+    "score": 0
+   },
+   {
+    "checked_at": "2026-11-20T12:00:00+00:00",
+    "level": "Few signals",
+    "score": 0
+   },
+   {
+    "checked_at": "2026-12-20T12:00:00+00:00",
+    "level": "Few signals",
+    "score": 0
+   }
+  ],
+  "demo-image-utils": [
+   {
+    "checked_at": "2026-11-20T12:00:00+00:00",
+    "level": "Few signals",
+    "score": 25
+   },
+   {
+    "checked_at": "2026-12-20T12:00:00+00:00",
+    "level": "Some signals",
+    "score": 37
+   }
+  ],
+  "demo-legacy-sdk": [
+   {
+    "checked_at": "2026-08-22T12:00:00+00:00",
+    "level": "Some signals",
+    "score": 33
+   },
+   {
+    "checked_at": "2026-09-21T12:00:00+00:00",
+    "level": "Some signals",
+    "score": 45
+   },
+   {
+    "checked_at": "2026-10-21T12:00:00+00:00",
+    "level": "High signals",
+    "score": 65
+   },
+   {
+    "checked_at": "2026-11-20T12:00:00+00:00",
+    "level": "High signals",
+    "score": 80
+   },
+   {
+    "checked_at": "2026-12-20T12:00:00+00:00",
+    "level": "High signals",
+    "score": 100
+   }
+  ],
+  "demo-old-orm": [
+   {
+    "checked_at": "2026-10-21T12:00:00+00:00",
+    "level": "Some signals",
+    "score": 57
+   },
+   {
+    "checked_at": "2026-11-20T12:00:00+00:00",
+    "level": "High signals",
+    "score": 72
+   },
+   {
+    "checked_at": "2026-12-20T12:00:00+00:00",
+    "level": "High signals",
+    "score": 87
+   }
+  ],
+  "demo-test-runner": [
+   {
+    "checked_at": "2026-11-20T12:00:00+00:00",
+    "level": "Few signals",
+    "score": 0
+   },
+   {
+    "checked_at": "2026-12-20T12:00:00+00:00",
+    "level": "Few signals",
+    "score": 8
+   }
+  ],
+  "demo-web-framework": [
+   {
+    "checked_at": "2026-11-20T12:00:00+00:00",
+    "level": "Few signals",
+    "score": 0
+   },
+   {
+    "checked_at": "2026-12-20T12:00:00+00:00",
+    "level": "Few signals",
+    "score": 12
+   }
+  ],
+  "demo-yaml-tools": [
+   {
+    "checked_at": "2026-11-20T12:00:00+00:00",
+    "level": "Few signals",
+    "score": 25
+   },
+   {
+    "checked_at": "2026-12-20T12:00:00+00:00",
+    "level": "Some signals",
+    "score": 33
+   }
+  ]
+ },
+ "investigations": {
+  "demo-cli-kit": [
+   {
+    "assessment": "SAMPLE investigation. Discussion evidence: verified quotes include \u201cIs this project still maintained?\u201d (issue #12, written by a commenter without a maintainer role).",
+    "checked_at": "2026-12-20T12:00:00+00:00",
+    "discussions_reviewed": 1,
+    "findings": [
+     {
+      "confidence": "high",
+      "quote": "Is this project still maintained?",
+      "source_title": "Release plans for next year?",
+      "source_url": "https://example.com/sample/demo-cli-kit/issues/12",
+      "sources": [
+       {
+        "title": "Release plans for next year?",
+        "url": "https://example.com/sample/demo-cli-kit/issues/12"
+       }
+      ],
+      "summary": "Question about maintenance"
+     }
+    ],
+    "id": 12,
+    "latency_ms": null,
+    "model": null,
+    "provider": null,
+    "recommendation": "keep_watching",
+    "repository": "https://example.com/sample/demo-cli-kit",
+    "tool_trace": []
+   }
+  ],
+  "demo-http-client": [
+   {
+    "assessment": "SAMPLE investigation. Discussion evidence: No verified discussion evidence was found.",
+    "checked_at": "2026-12-20T12:00:00+00:00",
+    "discussions_reviewed": 1,
+    "findings": [],
+    "id": 88,
+    "latency_ms": null,
+    "model": null,
+    "provider": null,
+    "recommendation": "no_clear_concern",
+    "repository": "https://example.com/sample/demo-http-client",
+    "tool_trace": []
+   }
+  ],
+  "demo-legacy-sdk": [
+   {
+    "assessment": "SAMPLE investigation. Discussion evidence: verified quotes include \u201cThis project is no longer maintained.\u201d (issue #41, written by a repository maintainer).",
+    "checked_at": "2026-12-20T12:00:00+00:00",
+    "discussions_reviewed": 1,
+    "findings": [
+     {
+      "confidence": "high",
+      "quote": "This project is no longer maintained.",
+      "source_title": "Is this SDK still supported?",
+      "source_url": "https://example.com/sample/demo-legacy-sdk/issues/41",
+      "sources": [
+       {
+        "title": "Is this SDK still supported?",
+        "url": "https://example.com/sample/demo-legacy-sdk/issues/41"
+       }
+      ],
+      "summary": "Maintainer statement about end of maintenance"
+     }
+    ],
+    "id": 41,
+    "latency_ms": null,
+    "model": null,
+    "provider": null,
+    "recommendation": "review_alternatives",
+    "repository": "https://example.com/sample/demo-legacy-sdk",
+    "tool_trace": []
+   }
+  ]
+ },
+ "notice": "SAMPLE DATA: fictional packages. Generated by scripts/build_demo_data.py.",
+ "projects": [
+  {
+   "dependencies": [
+    {
+     "added_at": "2026-06-03T12:00:00+00:00",
+     "alert": null,
+     "checked_at": "2026-12-20T12:00:00+00:00",
+     "level": "Few signals",
+     "package_name": "demo-auth-helper",
+     "previous_score": 8,
+     "repository": "sample/demo-auth-helper",
+     "score": 20,
+     "score_delta": 12
+    },
+    {
+     "added_at": "2026-06-03T12:00:00+00:00",
+     "alert": "High maintenance risk signals. Review the evidence.",
+     "checked_at": "2026-12-20T12:00:00+00:00",
+     "level": "High signals",
+     "package_name": "demo-flask-plugin",
+     "previous_score": 33,
+     "repository": "sample/demo-flask-plugin",
+     "score": 60,
+     "score_delta": 27
+    },
+    {
+     "added_at": "2026-06-03T12:00:00+00:00",
+     "alert": null,
+     "checked_at": "2026-12-20T12:00:00+00:00",
+     "level": "Few signals",
+     "package_name": "demo-http-client",
+     "previous_score": 0,
+     "repository": "sample/demo-http-client",
+     "score": 0,
+     "score_delta": 0
+    },
+    {
+     "added_at": "2026-06-03T12:00:00+00:00",
+     "alert": "High maintenance risk signals. Review the evidence.",
+     "checked_at": "2026-12-20T12:00:00+00:00",
+     "level": "High signals",
+     "package_name": "demo-legacy-sdk",
+     "previous_score": 80,
+     "repository": "sample/demo-legacy-sdk",
+     "score": 100,
+     "score_delta": 20
+    },
+    {
+     "added_at": "2026-12-19T12:00:00+00:00",
+     "alert": null,
+     "checked_at": null,
+     "level": null,
+     "package_name": "demo-new-dependency",
+     "previous_score": null,
+     "repository": null,
+     "score": null,
+     "score_delta": null
+    },
+    {
+     "added_at": "2026-06-03T12:00:00+00:00",
+     "alert": null,
+     "checked_at": "2026-12-20T12:00:00+00:00",
+     "level": "Few signals",
+     "package_name": "demo-web-framework",
+     "previous_score": 0,
+     "repository": "sample/demo-web-framework",
+     "score": 12,
+     "score_delta": 12
+    }
+   ],
+   "imported_at": "2026-06-03T12:00:00+00:00",
+   "name": "Sample: Billing API",
+   "source_filename": "requirements.txt"
+  },
+  {
+   "dependencies": [
+    {
+     "added_at": "2026-06-03T12:00:00+00:00",
+     "alert": null,
+     "checked_at": "2026-12-20T12:00:00+00:00",
+     "level": "Few signals",
+     "package_name": "demo-data-frame",
+     "previous_score": 0,
+     "repository": "sample/demo-data-frame",
+     "score": 0,
+     "score_delta": 0
+    },
+    {
+     "added_at": "2026-06-03T12:00:00+00:00",
+     "alert": null,
+     "checked_at": "2026-12-20T12:00:00+00:00",
+     "level": "Few signals",
+     "package_name": "demo-http-client",
+     "previous_score": 0,
+     "repository": "sample/demo-http-client",
+     "score": 0,
+     "score_delta": 0
+    },
+    {
+     "added_at": "2026-06-03T12:00:00+00:00",
+     "alert": "High maintenance risk signals. Review the evidence.",
+     "checked_at": "2026-12-20T12:00:00+00:00",
+     "level": "High signals",
+     "package_name": "demo-old-orm",
+     "previous_score": 72,
+     "repository": "sample/demo-old-orm",
+     "score": 87,
+     "score_delta": 15
+    },
+    {
+     "added_at": "2026-06-03T12:00:00+00:00",
+     "alert": null,
+     "checked_at": "2026-12-20T12:00:00+00:00",
+     "level": "Some signals",
+     "package_name": "demo-yaml-tools",
+     "previous_score": 25,
+     "repository": "sample/demo-yaml-tools",
+     "score": 33,
+     "score_delta": 8
+    }
+   ],
+   "imported_at": "2026-06-03T12:00:00+00:00",
+   "name": "Sample: Data pipeline",
+   "source_filename": "pyproject.toml"
+  }
+ ],
+ "reports": {
+  "demo-auth-helper": {
+   "cached": false,
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "evidence": [
+    {
+     "label": "GitHub repository",
+     "url": "https://example.com/sample/demo-auth-helper#repository"
+    },
+    {
+     "label": "GitHub releases",
+     "url": "https://example.com/sample/demo-auth-helper#releases"
+    },
+    {
+     "label": "GitHub commits",
+     "url": "https://example.com/sample/demo-auth-helper#commits"
+    },
+    {
+     "label": "Pull requests unchanged for 90+ days",
+     "url": "https://example.com/sample/demo-auth-helper#days"
+    },
+    {
+     "label": "Unanswered issues unchanged for 90+ days",
+     "url": "https://example.com/sample/demo-auth-helper#days"
+    },
+    {
+     "label": "GitHub issues",
+     "url": "https://example.com/sample/demo-auth-helper#issues"
+    }
+   ],
+   "level": "Few signals",
+   "name": "demo-auth-helper",
+   "repository": "https://example.com/sample/demo-auth-helper",
+   "score": 20,
+   "score_note": "Sample score, calculated by the real scoring rules from invented inputs.",
+   "signals": [
+    {
+     "detail": "No GitHub archive flag or inactive PyPI classifier was found; this does not prove the project is maintained.",
+     "effect": "context",
+     "label": "Published maintenance status",
+     "value": "No inactive status found"
+    },
+    {
+     "detail": "A release appeared within the last year.",
+     "effect": "lowers",
+     "label": "Latest release",
+     "value": "150 days ago"
+    },
+    {
+     "detail": "Fewer than five commits found in the latest 100 commits within the last year.",
+     "effect": "raises",
+     "label": "Commits in last year",
+     "value": 4
+    },
+    {
+     "detail": "Open pull requests without an update for 90 days can suggest review backlog. The count is shown relative to all open pull requests.",
+     "effect": "context",
+     "label": "Stale open pull requests",
+     "value": "1 (17% of open PRs)"
+    },
+    {
+     "detail": "Open issues with no comments and no update for 90 days can suggest a response backlog. The count is shown relative to all open issues.",
+     "effect": "context",
+     "label": "Unanswered stale issues",
+     "value": "1 (5% of open issues)"
+    },
+    {
+     "detail": "Issue count alone is not treated as evidence of abandonment.",
+     "effect": "context",
+     "label": "Open issues",
+     "value": 20
+    }
+   ],
+   "summary": "SAMPLE DATA. Authentication helpers, invented for this demo.",
+   "version": "1.0.0"
+  },
+  "demo-cli-kit": {
+   "cached": false,
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "evidence": [
+    {
+     "label": "GitHub repository",
+     "url": "https://example.com/sample/demo-cli-kit#repository"
+    },
+    {
+     "label": "GitHub releases",
+     "url": "https://example.com/sample/demo-cli-kit#releases"
+    },
+    {
+     "label": "GitHub commits",
+     "url": "https://example.com/sample/demo-cli-kit#commits"
+    },
+    {
+     "label": "Pull requests unchanged for 90+ days",
+     "url": "https://example.com/sample/demo-cli-kit#days"
+    },
+    {
+     "label": "Unanswered issues unchanged for 90+ days",
+     "url": "https://example.com/sample/demo-cli-kit#days"
+    },
+    {
+     "label": "GitHub issues",
+     "url": "https://example.com/sample/demo-cli-kit#issues"
+    }
+   ],
+   "level": "Some signals",
+   "name": "demo-cli-kit",
+   "repository": "https://example.com/sample/demo-cli-kit",
+   "score": 45,
+   "score_note": "Sample score, calculated by the real scoring rules from invented inputs.",
+   "signals": [
+    {
+     "detail": "No GitHub archive flag or inactive PyPI classifier was found; this does not prove the project is maintained.",
+     "effect": "context",
+     "label": "Published maintenance status",
+     "value": "No inactive status found"
+    },
+    {
+     "detail": "No GitHub release in over a year.",
+     "effect": "raises",
+     "label": "Latest release",
+     "value": "500 days ago"
+    },
+    {
+     "detail": "Fewer than five commits found in the latest 100 commits within the last year.",
+     "effect": "raises",
+     "label": "Commits in last year",
+     "value": 3
+    },
+    {
+     "detail": "Open pull requests without an update for 90 days can suggest review backlog. The count is shown relative to all open pull requests.",
+     "effect": "context",
+     "label": "Stale open pull requests",
+     "value": "2 (17% of open PRs)"
+    },
+    {
+     "detail": "Open issues with no comments and no update for 90 days can suggest a response backlog. The count is shown relative to all open issues.",
+     "effect": "context",
+     "label": "Unanswered stale issues",
+     "value": "4 (9% of open issues)"
+    },
+    {
+     "detail": "Issue count alone is not treated as evidence of abandonment.",
+     "effect": "context",
+     "label": "Open issues",
+     "value": 45
+    }
+   ],
+   "summary": "SAMPLE DATA. A command-line toolkit, invented for this demo.",
+   "version": "1.0.0"
+  },
+  "demo-data-frame": {
+   "cached": false,
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "evidence": [
+    {
+     "label": "GitHub repository",
+     "url": "https://example.com/sample/demo-data-frame#repository"
+    },
+    {
+     "label": "GitHub releases",
+     "url": "https://example.com/sample/demo-data-frame#releases"
+    },
+    {
+     "label": "GitHub commits",
+     "url": "https://example.com/sample/demo-data-frame#commits"
+    },
+    {
+     "label": "Pull requests unchanged for 90+ days",
+     "url": "https://example.com/sample/demo-data-frame#days"
+    },
+    {
+     "label": "Unanswered issues unchanged for 90+ days",
+     "url": "https://example.com/sample/demo-data-frame#days"
+    },
+    {
+     "label": "GitHub issues",
+     "url": "https://example.com/sample/demo-data-frame#issues"
+    }
+   ],
+   "level": "Few signals",
+   "name": "demo-data-frame",
+   "repository": "https://example.com/sample/demo-data-frame",
+   "score": 0,
+   "score_note": "Sample score, calculated by the real scoring rules from invented inputs.",
+   "signals": [
+    {
+     "detail": "No GitHub archive flag or inactive PyPI classifier was found; this does not prove the project is maintained.",
+     "effect": "context",
+     "label": "Published maintenance status",
+     "value": "No inactive status found"
+    },
+    {
+     "detail": "A release appeared within the last year.",
+     "effect": "lowers",
+     "label": "Latest release",
+     "value": "45 days ago"
+    },
+    {
+     "detail": "Regular commit activity was found.",
+     "effect": "lowers",
+     "label": "Commits in last year",
+     "value": 100
+    },
+    {
+     "detail": "Open pull requests without an update for 90 days can suggest review backlog. The count is shown relative to all open pull requests.",
+     "effect": "context",
+     "label": "Stale open pull requests",
+     "value": "6 (8% of open PRs)"
+    },
+    {
+     "detail": "Open issues with no comments and no update for 90 days can suggest a response backlog. The count is shown relative to all open issues.",
+     "effect": "context",
+     "label": "Unanswered stale issues",
+     "value": "10 (2% of open issues)"
+    },
+    {
+     "detail": "Issue count alone is not treated as evidence of abandonment.",
+     "effect": "context",
+     "label": "Open issues",
+     "value": 400
+    }
+   ],
+   "summary": "SAMPLE DATA. A data analysis library, invented for this demo.",
+   "version": "1.0.0"
+  },
+  "demo-flask-plugin": {
+   "cached": false,
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "evidence": [
+    {
+     "label": "GitHub repository",
+     "url": "https://example.com/sample/demo-flask-plugin#repository"
+    },
+    {
+     "label": "GitHub releases",
+     "url": "https://example.com/sample/demo-flask-plugin#releases"
+    },
+    {
+     "label": "GitHub commits",
+     "url": "https://example.com/sample/demo-flask-plugin#commits"
+    },
+    {
+     "label": "Pull requests unchanged for 90+ days",
+     "url": "https://example.com/sample/demo-flask-plugin#days"
+    },
+    {
+     "label": "Unanswered issues unchanged for 90+ days",
+     "url": "https://example.com/sample/demo-flask-plugin#days"
+    },
+    {
+     "label": "GitHub issues",
+     "url": "https://example.com/sample/demo-flask-plugin#issues"
+    }
+   ],
+   "level": "High signals",
+   "name": "demo-flask-plugin",
+   "repository": "https://example.com/sample/demo-flask-plugin",
+   "score": 60,
+   "score_note": "Sample score, calculated by the real scoring rules from invented inputs.",
+   "signals": [
+    {
+     "detail": "No GitHub archive flag or inactive PyPI classifier was found; this does not prove the project is maintained.",
+     "effect": "context",
+     "label": "Published maintenance status",
+     "value": "No inactive status found"
+    },
+    {
+     "detail": "No GitHub release in over two years.",
+     "effect": "raises",
+     "label": "Latest release",
+     "value": "800 days ago"
+    },
+    {
+     "detail": "Fewer than five commits found in the latest 100 commits within the last year.",
+     "effect": "raises",
+     "label": "Commits in last year",
+     "value": 3
+    },
+    {
+     "detail": "Open pull requests without an update for 90 days can suggest review backlog. The count is shown relative to all open pull requests.",
+     "effect": "context",
+     "label": "Stale open pull requests",
+     "value": "2 (20% of open PRs)"
+    },
+    {
+     "detail": "Open issues with no comments and no update for 90 days can suggest a response backlog. The count is shown relative to all open issues.",
+     "effect": "context",
+     "label": "Unanswered stale issues",
+     "value": "2 (6% of open issues)"
+    },
+    {
+     "detail": "Issue count alone is not treated as evidence of abandonment.",
+     "effect": "context",
+     "label": "Open issues",
+     "value": 33
+    }
+   ],
+   "summary": "SAMPLE DATA. A web framework extension, invented for this demo.",
+   "version": "1.0.0"
+  },
+  "demo-http-client": {
+   "cached": false,
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "evidence": [
+    {
+     "label": "GitHub repository",
+     "url": "https://example.com/sample/demo-http-client#repository"
+    },
+    {
+     "label": "GitHub releases",
+     "url": "https://example.com/sample/demo-http-client#releases"
+    },
+    {
+     "label": "GitHub commits",
+     "url": "https://example.com/sample/demo-http-client#commits"
+    },
+    {
+     "label": "Pull requests unchanged for 90+ days",
+     "url": "https://example.com/sample/demo-http-client#days"
+    },
+    {
+     "label": "Unanswered issues unchanged for 90+ days",
+     "url": "https://example.com/sample/demo-http-client#days"
+    },
+    {
+     "label": "GitHub issues",
+     "url": "https://example.com/sample/demo-http-client#issues"
+    }
+   ],
+   "level": "Few signals",
+   "name": "demo-http-client",
+   "repository": "https://example.com/sample/demo-http-client",
+   "score": 0,
+   "score_note": "Sample score, calculated by the real scoring rules from invented inputs.",
+   "signals": [
+    {
+     "detail": "No GitHub archive flag or inactive PyPI classifier was found; this does not prove the project is maintained.",
+     "effect": "context",
+     "label": "Published maintenance status",
+     "value": "No inactive status found"
+    },
+    {
+     "detail": "A release appeared within the last year.",
+     "effect": "lowers",
+     "label": "Latest release",
+     "value": "14 days ago"
+    },
+    {
+     "detail": "Regular commit activity was found.",
+     "effect": "lowers",
+     "label": "Commits in last year",
+     "value": 100
+    },
+    {
+     "detail": "Open pull requests without an update for 90 days can suggest review backlog. The count is shown relative to all open pull requests.",
+     "effect": "context",
+     "label": "Stale open pull requests",
+     "value": "2 (8% of open PRs)"
+    },
+    {
+     "detail": "Open issues with no comments and no update for 90 days can suggest a response backlog. The count is shown relative to all open issues.",
+     "effect": "context",
+     "label": "Unanswered stale issues",
+     "value": "3 (3% of open issues)"
+    },
+    {
+     "detail": "Issue count alone is not treated as evidence of abandonment.",
+     "effect": "context",
+     "label": "Open issues",
+     "value": 90
+    }
+   ],
+   "summary": "SAMPLE DATA. An HTTP client, invented for this demo.",
+   "version": "1.0.0"
+  },
+  "demo-image-utils": {
+   "cached": false,
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "evidence": [
+    {
+     "label": "GitHub repository",
+     "url": "https://example.com/sample/demo-image-utils#repository"
+    },
+    {
+     "label": "GitHub releases",
+     "url": "https://example.com/sample/demo-image-utils#releases"
+    },
+    {
+     "label": "GitHub commits",
+     "url": "https://example.com/sample/demo-image-utils#commits"
+    },
+    {
+     "label": "Pull requests unchanged for 90+ days",
+     "url": "https://example.com/sample/demo-image-utils#days"
+    },
+    {
+     "label": "Unanswered issues unchanged for 90+ days",
+     "url": "https://example.com/sample/demo-image-utils#days"
+    },
+    {
+     "label": "GitHub issues",
+     "url": "https://example.com/sample/demo-image-utils#issues"
+    }
+   ],
+   "level": "Some signals",
+   "name": "demo-image-utils",
+   "repository": "https://example.com/sample/demo-image-utils",
+   "score": 37,
+   "score_note": "Sample score, calculated by the real scoring rules from invented inputs.",
+   "signals": [
+    {
+     "detail": "No GitHub archive flag or inactive PyPI classifier was found; this does not prove the project is maintained.",
+     "effect": "context",
+     "label": "Published maintenance status",
+     "value": "No inactive status found"
+    },
+    {
+     "detail": "No GitHub release in over a year.",
+     "effect": "raises",
+     "label": "Latest release",
+     "value": "420 days ago"
+    },
+    {
+     "detail": "Regular commit activity was found.",
+     "effect": "lowers",
+     "label": "Commits in last year",
+     "value": 34
+    },
+    {
+     "detail": "At least 25% of open pull requests have not been updated in 90 days. This can indicate a review backlog, but it is a weak clue by itself.",
+     "effect": "raises",
+     "label": "Stale open pull requests",
+     "value": "8 (40% of open PRs)"
+    },
+    {
+     "detail": "Open issues with no comments and no update for 90 days can suggest a response backlog. The count is shown relative to all open issues.",
+     "effect": "context",
+     "label": "Unanswered stale issues",
+     "value": "4 (7% of open issues)"
+    },
+    {
+     "detail": "Issue count alone is not treated as evidence of abandonment.",
+     "effect": "context",
+     "label": "Open issues",
+     "value": 55
+    }
+   ],
+   "summary": "SAMPLE DATA. Image helpers, invented for this demo.",
+   "version": "1.0.0"
+  },
+  "demo-legacy-sdk": {
+   "cached": false,
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "evidence": [
+    {
+     "label": "GitHub repository",
+     "url": "https://example.com/sample/demo-legacy-sdk#repository"
+    },
+    {
+     "label": "GitHub releases",
+     "url": "https://example.com/sample/demo-legacy-sdk#releases"
+    },
+    {
+     "label": "GitHub commits",
+     "url": "https://example.com/sample/demo-legacy-sdk#commits"
+    },
+    {
+     "label": "Pull requests unchanged for 90+ days",
+     "url": "https://example.com/sample/demo-legacy-sdk#days"
+    },
+    {
+     "label": "Unanswered issues unchanged for 90+ days",
+     "url": "https://example.com/sample/demo-legacy-sdk#days"
+    },
+    {
+     "label": "GitHub issues",
+     "url": "https://example.com/sample/demo-legacy-sdk#issues"
+    }
+   ],
+   "level": "High signals",
+   "name": "demo-legacy-sdk",
+   "repository": "https://example.com/sample/demo-legacy-sdk",
+   "score": 100,
+   "score_note": "Sample score, calculated by the real scoring rules from invented inputs.",
+   "signals": [
+    {
+     "detail": "The project has an explicit inactive status. Review the linked repository and package page.",
+     "effect": "raises",
+     "label": "Published maintenance status",
+     "value": "GitHub repository is archived"
+    },
+    {
+     "detail": "No GitHub release in over two years.",
+     "effect": "raises",
+     "label": "Latest release",
+     "value": "940 days ago"
+    },
+    {
+     "detail": "No commits found in the latest 100 commits within the last year.",
+     "effect": "raises",
+     "label": "Commits in last year",
+     "value": 0
+    },
+    {
+     "detail": "At least 25% of open pull requests have not been updated in 90 days. This can indicate a review backlog, but it is a weak clue by itself.",
+     "effect": "raises",
+     "label": "Stale open pull requests",
+     "value": "14 (88% of open PRs)"
+    },
+    {
+     "detail": "At least 20% of open issues have no comments and no update in 90 days. This may indicate a response backlog, but issue priority and context matter.",
+     "effect": "raises",
+     "label": "Unanswered stale issues",
+     "value": "30 (43% of open issues)"
+    },
+    {
+     "detail": "Issue count alone is not treated as evidence of abandonment.",
+     "effect": "context",
+     "label": "Open issues",
+     "value": 70
+    }
+   ],
+   "summary": "SAMPLE DATA. A retired vendor SDK, invented for this demo.",
+   "version": "1.0.0"
+  },
+  "demo-old-orm": {
+   "cached": false,
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "evidence": [
+    {
+     "label": "GitHub repository",
+     "url": "https://example.com/sample/demo-old-orm#repository"
+    },
+    {
+     "label": "GitHub releases",
+     "url": "https://example.com/sample/demo-old-orm#releases"
+    },
+    {
+     "label": "GitHub commits",
+     "url": "https://example.com/sample/demo-old-orm#commits"
+    },
+    {
+     "label": "Pull requests unchanged for 90+ days",
+     "url": "https://example.com/sample/demo-old-orm#days"
+    },
+    {
+     "label": "Unanswered issues unchanged for 90+ days",
+     "url": "https://example.com/sample/demo-old-orm#days"
+    },
+    {
+     "label": "GitHub issues",
+     "url": "https://example.com/sample/demo-old-orm#issues"
+    }
+   ],
+   "level": "High signals",
+   "name": "demo-old-orm",
+   "repository": "https://example.com/sample/demo-old-orm",
+   "score": 87,
+   "score_note": "Sample score, calculated by the real scoring rules from invented inputs.",
+   "signals": [
+    {
+     "detail": "No GitHub archive flag or inactive PyPI classifier was found; this does not prove the project is maintained.",
+     "effect": "context",
+     "label": "Published maintenance status",
+     "value": "No inactive status found"
+    },
+    {
+     "detail": "No GitHub release in over two years.",
+     "effect": "raises",
+     "label": "Latest release",
+     "value": "900 days ago"
+    },
+    {
+     "detail": "No commits found in the latest 100 commits within the last year.",
+     "effect": "raises",
+     "label": "Commits in last year",
+     "value": 0
+    },
+    {
+     "detail": "At least 25% of open pull requests have not been updated in 90 days. This can indicate a review backlog, but it is a weak clue by itself.",
+     "effect": "raises",
+     "label": "Stale open pull requests",
+     "value": "12 (60% of open PRs)"
+    },
+    {
+     "detail": "Open issues with no comments and no update for 90 days can suggest a response backlog. The count is shown relative to all open issues.",
+     "effect": "context",
+     "label": "Unanswered stale issues",
+     "value": "12 (14% of open issues)"
+    },
+    {
+     "detail": "Issue count alone is not treated as evidence of abandonment.",
+     "effect": "context",
+     "label": "Open issues",
+     "value": 88
+    }
+   ],
+   "summary": "SAMPLE DATA. An ageing object-relational mapper, invented for this demo.",
+   "version": "1.0.0"
+  },
+  "demo-test-runner": {
+   "cached": false,
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "evidence": [
+    {
+     "label": "GitHub repository",
+     "url": "https://example.com/sample/demo-test-runner#repository"
+    },
+    {
+     "label": "GitHub releases",
+     "url": "https://example.com/sample/demo-test-runner#releases"
+    },
+    {
+     "label": "GitHub commits",
+     "url": "https://example.com/sample/demo-test-runner#commits"
+    },
+    {
+     "label": "Pull requests unchanged for 90+ days",
+     "url": "https://example.com/sample/demo-test-runner#days"
+    },
+    {
+     "label": "Unanswered issues unchanged for 90+ days",
+     "url": "https://example.com/sample/demo-test-runner#days"
+    },
+    {
+     "label": "GitHub issues",
+     "url": "https://example.com/sample/demo-test-runner#issues"
+    }
+   ],
+   "level": "Few signals",
+   "name": "demo-test-runner",
+   "repository": "https://example.com/sample/demo-test-runner",
+   "score": 8,
+   "score_note": "Sample score, calculated by the real scoring rules from invented inputs.",
+   "signals": [
+    {
+     "detail": "No GitHub archive flag or inactive PyPI classifier was found; this does not prove the project is maintained.",
+     "effect": "context",
+     "label": "Published maintenance status",
+     "value": "No inactive status found"
+    },
+    {
+     "detail": "A release appeared within the last year.",
+     "effect": "lowers",
+     "label": "Latest release",
+     "value": "60 days ago"
+    },
+    {
+     "detail": "Commit activity is present but relatively low.",
+     "effect": "raises",
+     "label": "Commits in last year",
+     "value": 15
+    },
+    {
+     "detail": "Open pull requests without an update for 90 days can suggest review backlog. The count is shown relative to all open pull requests.",
+     "effect": "context",
+     "label": "Stale open pull requests",
+     "value": "2 (10% of open PRs)"
+    },
+    {
+     "detail": "Open issues with no comments and no update for 90 days can suggest a response backlog. The count is shown relative to all open issues.",
+     "effect": "context",
+     "label": "Unanswered stale issues",
+     "value": "3 (4% of open issues)"
+    },
+    {
+     "detail": "Issue count alone is not treated as evidence of abandonment.",
+     "effect": "context",
+     "label": "Open issues",
+     "value": 70
+    }
+   ],
+   "summary": "SAMPLE DATA. A test runner, invented for this demo.",
+   "version": "1.0.0"
+  },
+  "demo-web-framework": {
+   "cached": false,
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "evidence": [
+    {
+     "label": "GitHub repository",
+     "url": "https://example.com/sample/demo-web-framework#repository"
+    },
+    {
+     "label": "GitHub releases",
+     "url": "https://example.com/sample/demo-web-framework#releases"
+    },
+    {
+     "label": "GitHub commits",
+     "url": "https://example.com/sample/demo-web-framework#commits"
+    },
+    {
+     "label": "Pull requests unchanged for 90+ days",
+     "url": "https://example.com/sample/demo-web-framework#days"
+    },
+    {
+     "label": "Unanswered issues unchanged for 90+ days",
+     "url": "https://example.com/sample/demo-web-framework#days"
+    },
+    {
+     "label": "GitHub issues",
+     "url": "https://example.com/sample/demo-web-framework#issues"
+    }
+   ],
+   "level": "Few signals",
+   "name": "demo-web-framework",
+   "repository": "https://example.com/sample/demo-web-framework",
+   "score": 12,
+   "score_note": "Sample score, calculated by the real scoring rules from invented inputs.",
+   "signals": [
+    {
+     "detail": "No GitHub archive flag or inactive PyPI classifier was found; this does not prove the project is maintained.",
+     "effect": "context",
+     "label": "Published maintenance status",
+     "value": "No inactive status found"
+    },
+    {
+     "detail": "A release appeared within the last year.",
+     "effect": "lowers",
+     "label": "Latest release",
+     "value": "20 days ago"
+    },
+    {
+     "detail": "Regular commit activity was found.",
+     "effect": "lowers",
+     "label": "Commits in last year",
+     "value": 100
+    },
+    {
+     "detail": "At least 25% of open pull requests have not been updated in 90 days. This can indicate a review backlog, but it is a weak clue by itself.",
+     "effect": "raises",
+     "label": "Stale open pull requests",
+     "value": "18 (30% of open PRs)"
+    },
+    {
+     "detail": "Open issues with no comments and no update for 90 days can suggest a response backlog. The count is shown relative to all open issues.",
+     "effect": "context",
+     "label": "Unanswered stale issues",
+     "value": "8 (5% of open issues)"
+    },
+    {
+     "detail": "Issue count alone is not treated as evidence of abandonment.",
+     "effect": "context",
+     "label": "Open issues",
+     "value": 150
+    }
+   ],
+   "summary": "SAMPLE DATA. A popular web framework, invented for this demo.",
+   "version": "1.0.0"
+  },
+  "demo-yaml-tools": {
+   "cached": false,
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "evidence": [
+    {
+     "label": "GitHub repository",
+     "url": "https://example.com/sample/demo-yaml-tools#repository"
+    },
+    {
+     "label": "GitHub releases",
+     "url": "https://example.com/sample/demo-yaml-tools#releases"
+    },
+    {
+     "label": "GitHub commits",
+     "url": "https://example.com/sample/demo-yaml-tools#commits"
+    },
+    {
+     "label": "Pull requests unchanged for 90+ days",
+     "url": "https://example.com/sample/demo-yaml-tools#days"
+    },
+    {
+     "label": "Unanswered issues unchanged for 90+ days",
+     "url": "https://example.com/sample/demo-yaml-tools#days"
+    },
+    {
+     "label": "GitHub issues",
+     "url": "https://example.com/sample/demo-yaml-tools#issues"
+    }
+   ],
+   "level": "Some signals",
+   "name": "demo-yaml-tools",
+   "repository": "https://example.com/sample/demo-yaml-tools",
+   "score": 33,
+   "score_note": "Sample score, calculated by the real scoring rules from invented inputs.",
+   "signals": [
+    {
+     "detail": "No GitHub archive flag or inactive PyPI classifier was found; this does not prove the project is maintained.",
+     "effect": "context",
+     "label": "Published maintenance status",
+     "value": "No inactive status found"
+    },
+    {
+     "detail": "No GitHub release in over a year.",
+     "effect": "raises",
+     "label": "Latest release",
+     "value": "400 days ago"
+    },
+    {
+     "detail": "Commit activity is present but relatively low.",
+     "effect": "raises",
+     "label": "Commits in last year",
+     "value": 12
+    },
+    {
+     "detail": "Open pull requests without an update for 90 days can suggest review backlog. The count is shown relative to all open pull requests.",
+     "effect": "context",
+     "label": "Stale open pull requests",
+     "value": "1 (12% of open PRs)"
+    },
+    {
+     "detail": "Open issues with no comments and no update for 90 days can suggest a response backlog. The count is shown relative to all open issues.",
+     "effect": "context",
+     "label": "Unanswered stale issues",
+     "value": "1 (4% of open issues)"
+    },
+    {
+     "detail": "Issue count alone is not treated as evidence of abandonment.",
+     "effect": "context",
+     "label": "Open issues",
+     "value": 26
+    }
+   ],
+   "summary": "SAMPLE DATA. YAML parsing tools, invented for this demo.",
+   "version": "1.0.0"
+  }
+ },
+ "research": {
+  "discussion_benchmark": {
+   "available": false
+  },
+  "historical_backfill": {
+   "available": false,
+   "documented_events": 0,
+   "packages": 0,
+   "rows": 0
+  },
+  "lightgbm_predictions_rows": 0,
+  "top_pypi_cohort": {
+   "available": false,
+   "cohort_size": 250,
+   "monthly_rows": 0,
+   "packages": 0
+  }
+ },
+ "status": {
+  "checked_count": 11,
+  "discussion_review_count": 3,
+  "github_token_configured": false,
+  "last_daily_run": null,
+  "llm_configured": false,
+  "llm_model": "",
+  "llm_provider": "none",
+  "project_count": 2,
+  "snapshot_count": 30,
+  "status": "demo",
+  "tracked_count": 12
+ },
+ "tracked": [
+  {
+   "added_at": "2026-06-03T12:00:00+00:00",
+   "alert": null,
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "level": "Few signals",
+   "package_name": "demo-auth-helper",
+   "previous_score": 8,
+   "repository": "sample/demo-auth-helper",
+   "score": 20,
+   "score_delta": 12
+  },
+  {
+   "added_at": "2026-06-03T12:00:00+00:00",
+   "alert": null,
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "level": "Some signals",
+   "package_name": "demo-cli-kit",
+   "previous_score": 33,
+   "repository": "sample/demo-cli-kit",
+   "score": 45,
+   "score_delta": 12
+  },
+  {
+   "added_at": "2026-06-03T12:00:00+00:00",
+   "alert": null,
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "level": "Few signals",
+   "package_name": "demo-data-frame",
+   "previous_score": 0,
+   "repository": "sample/demo-data-frame",
+   "score": 0,
+   "score_delta": 0
+  },
+  {
+   "added_at": "2026-06-03T12:00:00+00:00",
+   "alert": "High maintenance risk signals. Review the evidence.",
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "level": "High signals",
+   "package_name": "demo-flask-plugin",
+   "previous_score": 33,
+   "repository": "sample/demo-flask-plugin",
+   "score": 60,
+   "score_delta": 27
+  },
+  {
+   "added_at": "2026-06-03T12:00:00+00:00",
+   "alert": null,
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "level": "Few signals",
+   "package_name": "demo-http-client",
+   "previous_score": 0,
+   "repository": "sample/demo-http-client",
+   "score": 0,
+   "score_delta": 0
+  },
+  {
+   "added_at": "2026-06-03T12:00:00+00:00",
+   "alert": null,
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "level": "Some signals",
+   "package_name": "demo-image-utils",
+   "previous_score": 25,
+   "repository": "sample/demo-image-utils",
+   "score": 37,
+   "score_delta": 12
+  },
+  {
+   "added_at": "2026-06-03T12:00:00+00:00",
+   "alert": "High maintenance risk signals. Review the evidence.",
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "level": "High signals",
+   "package_name": "demo-legacy-sdk",
+   "previous_score": 80,
+   "repository": "sample/demo-legacy-sdk",
+   "score": 100,
+   "score_delta": 20
+  },
+  {
+   "added_at": "2026-12-19T12:00:00+00:00",
+   "alert": null,
+   "checked_at": null,
+   "level": null,
+   "package_name": "demo-new-dependency",
+   "previous_score": null,
+   "repository": null,
+   "score": null,
+   "score_delta": null
+  },
+  {
+   "added_at": "2026-06-03T12:00:00+00:00",
+   "alert": "High maintenance risk signals. Review the evidence.",
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "level": "High signals",
+   "package_name": "demo-old-orm",
+   "previous_score": 72,
+   "repository": "sample/demo-old-orm",
+   "score": 87,
+   "score_delta": 15
+  },
+  {
+   "added_at": "2026-06-03T12:00:00+00:00",
+   "alert": null,
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "level": "Few signals",
+   "package_name": "demo-test-runner",
+   "previous_score": 0,
+   "repository": "sample/demo-test-runner",
+   "score": 8,
+   "score_delta": 8
+  },
+  {
+   "added_at": "2026-06-03T12:00:00+00:00",
+   "alert": null,
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "level": "Few signals",
+   "package_name": "demo-web-framework",
+   "previous_score": 0,
+   "repository": "sample/demo-web-framework",
+   "score": 12,
+   "score_delta": 12
+  },
+  {
+   "added_at": "2026-06-03T12:00:00+00:00",
+   "alert": null,
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "level": "Some signals",
+   "package_name": "demo-yaml-tools",
+   "previous_score": 25,
+   "repository": "sample/demo-yaml-tools",
+   "score": 33,
+   "score_delta": 8
+  }
+ ],
+ "unassigned": [
+  {
+   "added_at": "2026-06-03T12:00:00+00:00",
+   "alert": null,
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "level": "Some signals",
+   "package_name": "demo-cli-kit",
+   "previous_score": 33,
+   "repository": "sample/demo-cli-kit",
+   "score": 45,
+   "score_delta": 12
+  },
+  {
+   "added_at": "2026-06-03T12:00:00+00:00",
+   "alert": null,
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "level": "Some signals",
+   "package_name": "demo-image-utils",
+   "previous_score": 25,
+   "repository": "sample/demo-image-utils",
+   "score": 37,
+   "score_delta": 12
+  },
+  {
+   "added_at": "2026-06-03T12:00:00+00:00",
+   "alert": null,
+   "checked_at": "2026-12-20T12:00:00+00:00",
+   "level": "Few signals",
+   "package_name": "demo-test-runner",
+   "previous_score": 0,
+   "repository": "sample/demo-test-runner",
+   "score": 8,
+   "score_delta": 8
+  }
+ ]
+}

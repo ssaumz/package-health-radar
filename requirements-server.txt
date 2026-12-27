@@ -1,0 +1,6 @@
+# What the web server needs. requirements.txt adds the research scripts and MCP server.
+fastapi>=0.110,<1
+uvicorn[standard]>=0.27,<1
+certifi>=2024.2.2
+python-dotenv>=1.0,<2
+tomli>=2,<3; python_version < "3.11"

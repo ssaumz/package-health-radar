@@ -13,7 +13,7 @@ import type {
   PackageReport,
   PackageSignal,
 } from '../types';
-import { decisionLabel, formatRelativeTime } from '../utils';
+import { decisionLabel, formatRelativeTime, formatShortDate } from '../utils';
 import { HistoryChart } from './HistoryChart';
 import { useDialog } from '../useDialog';
 import { ScoreBadge, ScoreScale, TierIcon } from './ScoreBadge';
@@ -148,6 +148,7 @@ function AnalysisCard({ analysis }: { analysis: DiscussionAnalysis }) {
 }
 
 export function PackageDrawer({
+  sample,
   canEdit,
   canCheck,
   aiAllowance,
@@ -162,6 +163,7 @@ export function PackageDrawer({
   onToggleTrack,
   onAnalysisSaved,
 }: {
+  sample: boolean;
   canEdit: boolean;
   canCheck: boolean;
   aiAllowance: Allowance | null;
@@ -323,7 +325,9 @@ export function PackageDrawer({
                 </>
               )}
               <span className="mono" title={new Date(report.checked_at).toLocaleString()}>
-                {report.cached ? 'Saved check from' : canEdit ? 'Checked live' : 'Not saved, checked'} {formatRelativeTime(report.checked_at)}
+                {sample
+                  ? `Sample data, dated ${formatShortDate(report.checked_at)}`
+                  : `${report.cached ? 'Saved check from' : canEdit ? 'Checked live' : 'Not saved, checked'} ${formatRelativeTime(report.checked_at)}`}
               </span>
             </div>
           )}
@@ -443,7 +447,9 @@ export function PackageDrawer({
                     <p>
                       {canCheck
                         ? 'Your result is shown only to you and is not saved.'
-                        : 'Only the owner can run new investigations. Saved reviews are shown below.'}
+                        : sample
+                          ? 'This is a sample investigation of an invented discussion. Nothing was sent to any provider.'
+                          : 'Only the owner can run new investigations. Saved reviews are shown below.'}
                     </p>
                   )}
                   {canCheck && aiAllowance && (
